@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Row dengan 2 slot kartu — TANPA <View> divider karena dilarang di Widget RemoteViews -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/item_countdown_row_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:layout_marginTop="6dp"
+    android:weightSum="2">
+
+    <!-- ===== KARTU KIRI ===== -->
+    <LinearLayout
+        android:id="@+id/card_left_root"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginEnd="3dp"
+        android:orientation="vertical"
+        android:background="#1E293B"
+        android:padding="10dp"
+        android:gravity="center"
+        android:clickable="true"
+        android:focusable="true">
+
+        <TextView
+            android:id="@+id/card_left_days"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="0"
+            android:textColor="#FBBF24"
+            android:textStyle="bold"
+            android:textSize="26sp"
+            android:gravity="center" />
+
+        <TextView
+            android:id="@+id/card_left_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="HARI INI"
+            android:textColor="#64748B"
+            android:textSize="8sp"
+            android:textAllCaps="true"
+            android:gravity="center" />
+
+        <!-- Garis pemisah pakai TextView kosong dengan background -->
+        <TextView
+            android:id="@+id/card_left_divider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#2D3F55"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:text="" />
+
+        <TextView
+            android:id="@+id/card_left_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Nama Acara"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:textSize="10sp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:gravity="center" />
+
+    </LinearLayout>
+
+    <!-- ===== KARTU KANAN ===== -->
+    <LinearLayout
+        android:id="@+id/card_right_root"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="3dp"
+        android:orientation="vertical"
+        android:background="#1E293B"
+        android:padding="10dp"
+        android:gravity="center"
+        android:clickable="true"
+        android:focusable="true">
+
+        <TextView
+            android:id="@+id/card_right_days"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="0"
+            android:textColor="#FBBF24"
+            android:textStyle="bold"
+            android:textSize="26sp"
+            android:gravity="center" />
+
+        <TextView
+            android:id="@+id/card_right_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="HARI INI"
+            android:textColor="#64748B"
+            android:textSize="8sp"
+            android:textAllCaps="true"
+            android:gravity="center" />
+
+        <!-- Garis pemisah pakai TextView kosong dengan background -->
+        <TextView
+            android:id="@+id/card_right_divider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#2D3F55"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:text="" />
+
+        <TextView
+            android:id="@+id/card_right_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Nama Acara"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:textSize="10sp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:gravity="center" />
+
+    </LinearLayout>
+
+</LinearLayout>

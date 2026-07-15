@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="#0D1B2A">
+
+    <!-- Header baris atas -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/widget_header_logo"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="📖  MY STORY BOOK"
+            android:textColor="#818CF8"
+            android:textStyle="bold"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/widget_update_time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Memuat..."
+            android:textColor="#334155"
+            android:textSize="10sp" />
+
+    </LinearLayout>
+
+    <!-- Garis pemisah header - pakai TextView bukan View -->
+    <TextView
+        android:id="@+id/widget_title"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#1E3A5F"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="8dp"
+        android:text="" />
+
+    <!-- ====== AREA KONTEN: KIRI (Tasks) | PEMISAH | KANAN (Countdown) ====== -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
+
+        <!-- KOLOM KIRI: Tasks & Agenda (checkbox ○) -->
+        <LinearLayout
+            android:id="@+id/widget_agenda_container"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:layout_marginEnd="4dp" />
+
+        <!-- GARIS PEMISAH VERTIKAL di tengah -->
+        <TextView
+            android:id="@+id/widget_divider"
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="#1E3A5F"
+            android:text="" />
+
+        <!-- KOLOM KANAN: Countdown (hitung mundur) -->
+        <LinearLayout
+            android:id="@+id/widget_countdown_list_container"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:layout_marginStart="4dp" />
+
+    </LinearLayout>
+
+
+</LinearLayout>

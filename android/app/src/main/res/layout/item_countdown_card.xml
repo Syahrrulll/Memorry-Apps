@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kartu countdown - versi card untuk layout 2 kolom -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/item_countdown_card_root"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:layout_marginEnd="3dp"
+    android:layout_marginStart="3dp"
+    android:orientation="vertical"
+    android:background="#1E293B"
+    android:padding="10dp"
+    android:gravity="center"
+    android:clickable="true"
+    android:focusable="true">
+
+    <!-- Angka Hari (besar, mencolok) -->
+    <TextView
+        android:id="@+id/item_countdown_days"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="0"
+        android:textColor="#FBBF24"
+        android:textStyle="bold"
+        android:textSize="26sp"
+        android:gravity="center" />
+
+    <!-- Label: HARI INI / HARI LAGI -->
+    <TextView
+        android:id="@+id/item_countdown_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="HARI LAGI"
+        android:textColor="#64748B"
+        android:textSize="8sp"
+        android:textAllCaps="true"
+        android:gravity="center"
+        android:layout_marginBottom="4dp" />
+
+    <!-- Garis pemisah tipis - pakai TextView karena View dilarang di widget -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#2D3F55"
+        android:layout_marginBottom="4dp"
+        android:text="" />
+
+
+    <!-- Judul Event -->
+    <TextView
+        android:id="@+id/item_countdown_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Nama Acara"
+        android:textColor="#FFFFFF"
+        android:textStyle="bold"
+        android:textSize="10sp"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:gravity="center" />
+
+</LinearLayout>

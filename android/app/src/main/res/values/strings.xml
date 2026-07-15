@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">My Story Book</string>
+    <string name="title_activity_main">My Story Book</string>
+    <string name="package_name">com.jejaklangkah.app</string>
+    <string name="custom_url_scheme">com.jejaklangkah.app</string>
+    <string name="widget_label">Jejak Hari Ini (Agenda &amp; Tugas)</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "appId": "com.jejaklangkah.app",
+  "appName": "My Story Book",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}

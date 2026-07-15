@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Tema Utama (Full Screen) -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="28">shortEdges</item>
+
+        <!-- Kustomisasi Menu Seleksi Teks (Action Mode) -->
+        <item name="windowActionModeOverlay">true</item>
+        <item name="actionModeStyle">@style/CustomActionMode</item>
+        <item name="actionModeBackground">@color/colorPrimary</item>
+        <item name="android:actionModeBackground">@color/colorPrimary</item>
+
+        <!-- Sembunyikan Logo/Ikon secara global agar tidak diinjeksi ke Action Mode -->
+        <item name="android:logo">@android:color/transparent</item>
+        <item name="android:icon">@android:color/transparent</item>
+    </style>
+
+    <!-- Style untuk membersihkan bar menu seleksi teks -->
+    <style name="CustomActionMode" parent="Widget.AppCompat.ActionMode">
+        <item name="background">@color/colorPrimary</item>
+        <item name="android:background">@color/colorPrimary</item>
+        <!-- Mengatur ukuran judul ke 0sp akan menghilangkan area logo/judul -->
+        <item name="titleTextStyle">@style/HiddenTitle</item>
+        <item name="subtitleTextStyle">@style/HiddenTitle</item>
+        <item name="actionModeCloseDrawable">@android:color/transparent</item>
+        <item name="android:actionModeCloseDrawable">@android:color/transparent</item>
+    </style>
+
+    <style name="HiddenTitle" parent="TextAppearance.AppCompat.Widget.ActionMode.Title">
+        <item name="android:textSize">0sp</item>
+        <item name="android:textColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Tema Splash Screen (Sesuai library androidx.core:core-splashscreen) -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/colorPrimary</item>
+        <item name="postSplashScreenTheme">@style/AppTheme</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="AppTheme">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+    </style>
+
+</resources>
