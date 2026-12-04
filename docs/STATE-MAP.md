@@ -47,3 +47,83 @@ sama dengan state yang digantikannya).
   error, tetapi itu false positive / pola yang sudah ada sejak awal
   (`<motion.div>` memang dipakai; partikel memang diacak tiap render).
   Tidak diubah.
+
+## Fase 3 (2026-12-05, commit 0639274 + 098d141 + 71df216)
+
+App.jsx 3.921 → 905 baris. Build lolos, preview HTTP 200 + title
+"My Story Book". Lint scope: 53 error / 12 warning — semuanya kategori
+lama yang sama (lihat catatan ESLint di bawah), tidak ada error baru
+yang bermakna; 6 import tak terpakai di App dibersihkan.
+
+### Hook baru (fase 3a, commit 0639274)
+- `hooks/useNotifications.js` — riwayat/notifikasi aktif, alarm,
+  inbox, status izin + panduan izin, kesiapan storage, penjadwalan
+  notifikasi background, pengingat malam 21:00, cek notifikasi tiap
+  30 detik. Param: `getDaysLeft` dioper dari App (dipakai juga di view).
+- `hooks/useWidgetSync.js` — `saveData` (localStorage + sync widget +
+  streak, debounce 4 detik), `syncWidgetDataImmediately`,
+  `syncCompletedTasksFromWidget` (polling 5 detik + saat resume),
+  listener `appStateChange`, auto-backup harian. `latestMood` dihitung
+  sendiri dari `memories` karena memo di App didefinisikan setelah
+  posisi pemanggilan hook.
+- `hooks/useUpdateCheck.js` — `updateInfo` + `checkAppUpdateManual`.
+- `hooks/useCrop.js` — state + `handleCropImage` (dipanggil setelah
+  `useEntryForm` karena butuh `setMemoryMedia`).
+- `hooks/useDraw.js` — kanvas catatan (ukuran kanvas, goresan, undo,
+  bersihkan). `getCoordinates` internal, tidak dikembalikan.
+
+### View baru (fase 3b, commit 098d141)
+- `src/components/views/` — 29 komponen: `DashboardView`,
+  `TimelineView` (dulu `useMemo`, kini komponen biasa — render ulang
+  mengikuti render App karena `viewProps` objek baru tiap render),
+  `TimetableView`, `MusicView`, `GalleryView`, `NotesView`,
+  `BucketView`, `CapsuleView`, `StatsView`, `AppHeader`, `BottomNav`,
+  `NavOverlay`, `OnboardingView`, `EntryFormModal`, `SettingsModal`,
+  `FeedbackModal`, `DetailModal`, `ShareCard`, `ShareModal`,
+  `InboxModal`, `RecapOverlay`, `AlarmModal`, `PermissionGuide`,
+  `LockOverlay`, `ToastOverlay`, `InAppNotifications`, `CropModal`,
+  `UpdateModal`, `DeleteConfirmModal`.
+- Pola: tiap view menerima SATU prop `p` (= `viewProps` dari App,
+  didefinisikan persis sebelum main `return`, berisi ±224 nama
+  state/setter/handler/memo App) dan mendestruktur yang dipakainya.
+  Daftar destruktur + import tiap view dihitung dari AST (Babel) saat
+  ekstraksi, jadi tidak ada yang kurang/lebih. Wrapper tab
+  (`motion.div` + `AnimatePresence mode="wait"`) tetap di App.
+- `moods`/`categories` (konstanta modul di App.jsx) ikut lewat `p`.
+
+### Dark-mode (fase 3c, commit 71df216)
+- `theme.css`: 43 `!important` di blok `.dark-app` dicabut. Aman karena
+  rule-rule itu unlayered di CSS hasil build sedangkan utility Tailwind
+  ber-layer (`@layer utilities`); unlayered selalu menang. Sisa
+  `!important` di file: 8 di blok `.low-perf` (sengaja dipertahankan)
+  + 2 di dalam komentar dokumentasi.
+- `index.css`: `@custom-variant dark (&:where(.dark-app, .dark-app *))`.
+- 668 varian `dark:` ditambahkan ke class polos di App/hooks/components
+  (19 utilitas unik), warna sama persis dengan nilai override. Dilewati:
+  36 baris ternary `isDarkMode ?` (cabang gelap eksplisit), token tema
+  di `lib/theme.js` (sudah ditangani logika `isDarkMode`), class
+  ber-prefix (`hover:`/`sm:`/`group-...`).
+- Override `.dark-app` (41 selector) DIPERTAHANKAN sebagai fallback
+  untuk class ber-prefix, warna catatan dari data tersimpan
+  (localStorage menyimpan string class lama), serta
+  shadow/input/scrollbar yang tidak punya padanan `dark:` yang sama.
+  Jadi migrasi selesai sebagian: `!important` 43/43 hilang,
+  `dark:` menutupi semua class polos, override tersisa sebagai jaring
+  pengaman — bukan karena belum dikerjakan, tapi karena menghapusnya
+  akan mengubah tampilan tanpa visual regression test.
+
+### Catatan ESLint (penting)
+- Konfigurasi ESLint repo ini TIDAK menghitung pemakaian lewat JSX
+  member expression (`<motion.div>`, `<motion.p>`) maupun prop
+  `icon: Icon` yang dipakai sebagai `<Icon />` — diverifikasi dengan
+  file uji minimal. Akibatnya setiap file yang hanya memakai
+  `<motion.*>` mendapat 1 error `no-unused-vars` 'motion' (palsu),
+  dan `NavBtn.jsx` mendapat 1 error 'Icon' (palsu — `Icon` dipakai di
+  `<Icon size={16} />`, menghapusnya akan MERUSAK komponen).
+  Jangan "perbaiki" keduanya. Setelah pemecahan view, error palsu
+  ini muncul sekali per file (31× motion) — itu bukan regresi.
+- `Math.random` di partikel/render (21×) juga pola asli, dibiarkan.
+- Warning `exhaustive-deps` (12×) adalah penghilangan dependensi
+  yang disengaja dan didokumentasi di komentar kode (mis. efek cek
+  update tidak boleh jalan tiap render); menambahkannya akan mengubah
+  perilaku, jadi dibiarkan.
