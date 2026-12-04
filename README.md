@@ -55,7 +55,7 @@ node node_modules/vite/bin/vite.js build
 ```
 src/
   main.jsx            # entry Vite
-  App.jsx             # shell aplikasi (state + layout + tab) — ~4.280 baris
+  App.jsx             # shell aplikasi (state + layout + tab) — ~3.920 baris
   lib/
     constants.js      # APP_VERSION, URL update, email, konstanta DB musik
     capacitor.js      # bridge plugin Android (StoryBookBridge / widget)
@@ -63,12 +63,23 @@ src/
     utils.js          # sapaan, quotes, compress gambar, thumbnail video
     sound.js          # efek suara WebAudio
     animations.js     # varian Framer Motion + helper performa
+    theme.js          # tema mood + token dark-mode (verbatim dari App.jsx)
+    streak.js         # loadStreak / advanceStreak (murni)
+  hooks/
+    useToast.js           # toast
+    useSearchFilter.js    # state pencarian + filter + debounce
+    useFilteredLists.js   # processList + galeri + daftar terfilter
+    useSettings.js        # dark mode, font, ukuran, suara, auto-detect performa
+    useLock.js            # kunci PIN diary
+    useMusic.js           # playlist, upload/hapus lagu, <audio>
+    useEntryForm.js       # semua field form entri + resetForm
   components/
     ErrorBoundary.jsx
     BackgroundElements.jsx   # orbs, partikel, bintang, shimmer
     MoodParticles.jsx        # partikel emoji sesuai mood
     DailyQuote.jsx           # quote harian bergilir
     NavBtn.jsx               # tombol navigasi bawah
+    BirthdayRecap.jsx        # tampilan rekap ulang tahun
   styles/
     theme.css         # tema + keyframe + override dark-mode / low-perf
   index.css           # Tailwind + import theme.css
@@ -76,10 +87,17 @@ src/
   user_backup.jsx     # ⚠️ JANGAN DIHAPUS — snapshot source v1.0.2, lihat docs/data-safety.md
 ```
 
-> `App.jsx` masih besar karena seluruh state (101 `useState`) dan semua
-> tab tinggal di satu komponen. Langkah refactor berikutnya yang disarankan:
-> pecah `App()` menjadi hooks (`useNotes`, `useSettings`, `useReminders`,
-> `useStreak`, `useLock`) dan komponen per tab di `src/features/`.
+> Fase 2 (2026-12-05) selesai: `useSettings`, `useLock`, `useMusic`,
+> `useEntryForm`, `useSearchFilter`, `useFilteredLists`, `useToast`,
+> `lib/theme.js`, `lib/streak.js`, dan `BirthdayRecap` sudah diekstrak;
+> peta state lengkap ada di `docs/STATE-MAP.md`. Langkah refactor
+> berikutnya yang disarankan: ekstrak `dashboardView`/`timelineView`
+> menjadi komponen `src/features/` (butuh threading ~20 props — risiko
+> paling besar), lalu hooks `useNotes`/`useReminders` untuk state yang
+> paling terikat `saveData`, migrasi override dark-mode `!important`
+> di `theme.css` (48 kemunculan) ke varian Tailwind `dark:` secara
+> bertahap, dan verifikasi build Android/Electron.
+> Lihat juga `PEMBARUAN.MD` poin rencana v2 no. 5.
 > Lihat juga `PEMBARUAN.MD` poin rencana v2 no. 5.
 
 ## Data & backup — baca dulu

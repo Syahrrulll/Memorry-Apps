@@ -8,10 +8,19 @@ import { Share as CapShare } from '@capacitor/share';
 
 import { APP_VERSION, UPDATE_JSON_URL, CONTACT_EMAIL, CAP_APP } from './lib/constants.js';
 import { AndroidWidgetBridge } from './lib/capacitor.js';
-import { loadPlaylistFromDB, saveSongToDB, deleteSongFromDB, saveSongFileToAppStorage, isCapacitorAndroid } from './lib/musicDb.js';
 import { getGreetingData, lifeQuotes, compressImage, generateVideoThumbnail } from './lib/utils.js';
 import { playSound } from './lib/sound.js';
 import { cardVariants, tabSlideVariants, navLeftVariants, navRightVariants, getAnimProps } from './lib/animations.js';
+import { getThemeTokens, getLatestMood } from './lib/theme.js';
+import { loadStreak, advanceStreak } from './lib/streak.js';
+import { useToast } from './hooks/useToast.js';
+import { useSearchFilter } from './hooks/useSearchFilter.js';
+import { useFilteredLists } from './hooks/useFilteredLists.js';
+import { useSettings, fontFamilyMap, displayScaleMap } from './hooks/useSettings.js';
+import { useLock } from './hooks/useLock.js';
+import { useMusic } from './hooks/useMusic.js';
+import { useEntryForm } from './hooks/useEntryForm.js';
+import BirthdayRecap from './components/BirthdayRecap.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import BackgroundElements from './components/BackgroundElements.jsx';
 import MoodParticles from './components/MoodParticles.jsx';
@@ -50,6 +59,11 @@ export default function ErrorBoundedApp() {
 }
 
 
+// Daftar mood & kategori — konstanta modul (dulu di dalam App, membuat
+// memo moodStats/stats menganggap dependensinya berubah tiap render).
+  const moods = ['😊', '😂', '😁', '🥰', '😍', '🥳', '🤩', '😎', '😔', '😢', '😭', '🥺', '😡', '😤', '😴', '✨', '🤔', '👻', '🍕', '🌈', '🧠', '🌊', '📝'];
+  const categories = [{ label: 'Romantis', icon: <Heart size={12} /> }, { label: 'Keluarga', icon: <Users size={12} /> }, { label: 'Pertemanan', icon: <Users size={12} /> }, { label: 'Petualangan', icon: <ImageIcon size={12} /> }, { label: 'Pencapaian', icon: <Sparkles size={12} /> }, { label: 'Pelajaran', icon: <Heart size={12} /> }, { label: 'Pekerjaan', icon: <Star size={12} /> }, { label: 'Pendidikan', icon: <Star size={12} /> }, { label: 'Kesehatan', icon: <Activity size={12} /> }, { label: 'Hobi', icon: <Star size={12} /> }, { label: 'Hiburan', icon: <Star size={12} /> }, { label: 'Makanan & Minuman', icon: <Coffee size={12} /> }, { label: 'Perayaan', icon: <Sparkles size={12} /> }, { label: 'Melepaskan', icon: <Sparkles size={12} /> }, { label: 'Momen Biasa', icon: <Smile size={12} /> }];
+
 function App() {
   const [isOnboarding, setIsOnboarding] = useState(() => !localStorage.getItem('story_book_onboarding'));
   const [onboardingStep, setOnboardingStep] = useState(0);
@@ -87,8 +101,6 @@ function App() {
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [feedbackRating, setFeedbackRating] = useState(0);
   const [feedbackMessage, setFeedbackMessage] = useState('');
-  const [isAutoSaving, setIsAutoSaving] = useState(false);
-  const [isSoundOn, setIsSoundOn] = useState(true);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState(null);
   const [isQuoteExpanded, setIsQuoteExpanded] = useState(false);
@@ -99,10 +111,6 @@ function App() {
   const [currentImgIndex, setCurrentImgIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const [playlist, setPlaylist] = useState([]);
-  const [isPlaylistReady, setIsPlaylistReady] = useState(false);
-  const [currentSongIndex, setCurrentSongIndex] = useState(0);
-  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
 
 
   const [cropModal, setCropModal] = useState({ isOpen: false, file: null, src: null });
@@ -111,27 +119,12 @@ function App() {
   const [isDraggingCrop, setIsDraggingCrop] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [cropAspect, setCropAspect] = useState('1:1'); // '1:1' | '4:3' | '16:9' | 'bebas'
-  const [cropSize, setCropSize] = useState({ w: 1, h: 1 }); // relatif untuk bebas
 
   // === STREAK HARIAN ===
-  const [writingStreak, setWritingStreak] = useState(() => {
-    const s = localStorage.getItem('writing_streak');
-    return s ? JSON.parse(s) : { count: 0, lastDate: null };
-  });
+  const [writingStreak, setWritingStreak] = useState(loadStreak);
 
   const [updateInfo, setUpdateInfo] = useState({ available: false, version: '', url: '', changelog: [] });
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedSearchQuery(searchQuery);
-    }, 300);
-    return () => clearTimeout(handler);
-  }, [searchQuery]);
-  const [selectedMoodFilter, setSelectedMoodFilter] = useState('Semua');
-  const [sortOrder, setSortOrder] = useState('newest');
-  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const { searchQuery, setSearchQuery, debouncedSearchQuery, selectedMoodFilter, setSelectedMoodFilter, sortOrder, setSortOrder, showFavoritesOnly, setShowFavoritesOnly } = useSearchFilter();
   const [isInboxOpen, setIsInboxOpen] = useState(false);
   const [notificationHistory, setNotificationHistory] = useState([]);
   const [activeNotifications, setActiveNotifications] = useState([]);
@@ -139,16 +132,12 @@ function App() {
   const [isRecapOpen, setIsRecapOpen] = useState(false);
   const [recapSlide, setRecapSlide] = useState(0);
   const [isNavOpen, setIsNavOpen] = useState(false);
-  const [toastMsg, setToastMsg] = useState(null);
+  const { toastMsg, showToast } = useToast();
   const [isStorageReady, setIsStorageReady] = useState(false);
   const [showPermissionGuide, setShowPermissionGuide] = useState(false);
   const [dontShowPermissionGuide, setDontShowPermissionGuide] = useState(() => localStorage.getItem('dont_show_perm_guide') === 'true');
   const [permStatus, setPermStatus] = useState({ overlay: true, exactAlarm: true, notifications: 'granted' });
   
-  // === PIN LOCK SYSTEM ===
-  const [isLocked, setIsLocked] = useState(false);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState(false);
 
   const [activeAccountId, setActiveAccountId] = useState(() => localStorage.getItem('active_account_id_v2') || 'default');
   const [accounts, setAccounts] = useState(() => {
@@ -165,7 +154,7 @@ function App() {
           notificationsEnabled: a.notificationsEnabled !== undefined ? a.notificationsEnabled : true,
           birthdayReminders: a.birthdayReminders !== undefined ? a.birthdayReminders : true
         })) : [{ id: 'default', name: 'Pemilik Cerita', bio: 'Mengukir kenangan di setiap halamannya.', avatar: '📖', image: null, birthDate: '', notificationTime: '17:00', performanceMode: 'high', showDashboard: true, notificationsEnabled: true, birthdayReminders: true, pin: '', pinEnabled: false }];
-      } catch (e) {
+      } catch {
         return [{ id: 'default', name: 'Pemilik Cerita', bio: 'Mengukir kenangan di setiap halamannya.', avatar: '📖', image: null, birthDate: '', notificationTime: '17:00', performanceMode: 'high', showDashboard: true, notificationsEnabled: true, birthdayReminders: true, pin: '', pinEnabled: false }];
       }
     }
@@ -213,102 +202,20 @@ function App() {
 
   const localProfile = useMemo(() => accounts.find(a => a.id === activeAccountId) || accounts[0] || { name: 'Tamu', avatar: '👤', birthDate: '', notificationTime: '17:00', performanceMode: 'high', showDashboard: true }, [accounts, activeAccountId]);
   const perfMode = localProfile?.performanceMode || 'high';
-  const [isDarkMode, setIsDarkMode] = useState(() => localStorage.getItem('dark_mode') === 'true');
-  const [appFont, setAppFont] = useState(() => localStorage.getItem('app_font') || 'sans');
-  const [appSize, setAppSize] = useState(() => localStorage.getItem('app_size') || 'sedang');
+  const { isSoundOn, setIsSoundOn, isDarkMode, setIsDarkMode, appFont, setAppFont, appSize, setAppSize } = useSettings({ activeAccountId, setAccounts, localProfile, perfMode });
+  const { isLocked, pinInput, setPinInput, pinError, handleUnlock } = useLock({ pin: localProfile?.pin, pinEnabled: localProfile?.pinEnabled, activeAccountId, isSoundOn });
+  const { playlist, currentSongIndex, setCurrentSongIndex, isMusicPlaying, setIsMusicPlaying, bgAudioRef, handleNextSong, handleMusicUpload, deleteSong } = useMusic({ showToast, isSoundOn });
 
-    // === AUTO-DETECT DEVICE PERFORMANCE (First Load Only) ===
-    useEffect(() => {
-      const hasAutoDetected = localStorage.getItem('perf_auto_detected');
-      if (hasAutoDetected) return; // Skip if already detected
 
-      // Detect device capabilities
-      const cores = navigator.hardwareConcurrency || 2;
-        const memory = navigator.deviceMemory || 4; // GB (Chrome only)
-      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    
-      let detectedMode = 'high';
-    
-      // Low-spec detection: mobile with <=2 cores OR <=2GB RAM
-      if ((isMobile && cores <= 2) || memory <= 2) {
-        detectedMode = 'low';
-      }
-      // Medium-spec: mobile with 3-4 cores OR 3-4GB RAM OR desktop with <=4 cores
-      else if ((isMobile && cores <= 4) || memory <= 4 || (!isMobile && cores <= 4)) {
-        detectedMode = 'medium';
-      }
-      // High-spec: everything else
-    
-      // Apply detected mode if current mode is default 'high'
-      if (localProfile?.performanceMode === 'high' && detectedMode !== 'high') {
-        setAccounts(prev => prev.map(a => 
-          a.id === activeAccountId ? { ...a, performanceMode: detectedMode } : a
-        ));
-        console.log(`🎯 Auto-detected device performance: ${detectedMode} (cores: ${cores}, memory: ${memory}GB, mobile: ${isMobile})`);
-      }
-    
-      localStorage.setItem('perf_auto_detected', 'true');
-    }, [activeAccountId]);
 
-  // === PIN LOCK LOGIC ===
-  const hasInitLock = useRef(false);
-  useEffect(() => {
-    // Lock saat startup pertama kali jika PIN aktif
-    if (!hasInitLock.current) {
-      hasInitLock.current = true;
-      if (localProfile?.pinEnabled && localProfile?.pin) {
-        setIsLocked(true);
-      }
-    }
-  }, []);
 
-  // Lock juga saat pindah ke akun lain yang punya PIN
-  const prevAccountId = useRef(activeAccountId);
-  useEffect(() => {
-    if (prevAccountId.current !== activeAccountId) {
-      prevAccountId.current = activeAccountId;
-      if (localProfile?.pinEnabled && localProfile?.pin) {
-        setIsLocked(true);
-      }
-    }
-  }, [activeAccountId]);
-
-  const handleUnlock = (input) => {
-    if (input === localProfile.pin) {
-      setIsLocked(false);
-      setPinInput('');
-      setPinError(false);
-      playSound('success', isSoundOn);
-    } else {
-      setPinError(true);
-      setPinInput('');
-      playSound('click', isSoundOn);
-      setTimeout(() => setPinError(false), 1000);
-    }
-  };
-
-  // Sync dark mode to body class
-  useEffect(() => {
-    document.body.classList.toggle('dark-mode', isDarkMode);
-    document.body.classList.toggle('low-perf', perfMode === 'low');
-    localStorage.setItem('dark_mode', isDarkMode);
-  }, [isDarkMode, perfMode]);
-
-  // Sync font & size preferences
-  useEffect(() => { localStorage.setItem('app_font', appFont); }, [appFont]);
-  useEffect(() => { localStorage.setItem('app_size', appSize); }, [appSize]);
-
-  const fontFamilyMap = { sans: 'ui-sans-serif, system-ui, sans-serif', serif: 'Georgia, Cambria, serif', mono: "'JetBrains Mono', monospace", handwriting: "'Caveat', cursive" };
-  const displayScaleMap = { kecil: '0.9', sedang: '1', besar: '1.1' };
-
-  const showToast = (message) => { setToastMsg(String(message)); setTimeout(() => setToastMsg(null), 3500); };
 
   // Load riwayat notifikasi saat akun berubah
   useEffect(() => {
     try {
       const saved = localStorage.getItem(`notif_history_${activeAccountId}`);
       setNotificationHistory(saved ? JSON.parse(saved) : []);
-    } catch (e) { setNotificationHistory([]); }
+    } catch { setNotificationHistory([]); }
   }, [activeAccountId]);
 
   // Simpan riwayat notifikasi saat berubah
@@ -348,46 +255,6 @@ function App() {
     showToast("Selamat datang di My Story Book!");
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    const init = async () => {
-      try { const songs = await loadPlaylistFromDB(); if (!cancelled) { setPlaylist(songs); setIsPlaylistReady(true); } }
-      catch (e) { console.error("Gagal muat playlist dari IndexedDB:", e); if (!cancelled) setIsPlaylistReady(true); }
-    };
-    init(); return () => { cancelled = true; };
-  }, []);
-
-  useEffect(() => {
-    if (bgAudioRef.current && isPlaylistReady) {
-      if (isMusicPlaying && playlist.length > 0) bgAudioRef.current.play().catch(e => { console.log("Auto-play diblokir browser:", e); setIsMusicPlaying(false); });
-      else bgAudioRef.current.pause();
-    }
-  }, [isMusicPlaying, currentSongIndex, playlist, isPlaylistReady]);
-
-  const handleNextSong = () => { if (playlist.length === 0) return; setCurrentSongIndex((prev) => (prev + 1) % playlist.length); };
-
-  const handleMusicUpload = async (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    if (file.size > 50 * 1024 * 1024) { showToast("Ukuran lagu maksimal 50MB."); return; }
-    try {
-      const arrayBuffer = await file.arrayBuffer(); const id = Date.now().toString(); let filePath = null;
-      if (isCapacitorAndroid()) { try { filePath = await saveSongFileToAppStorage(id, file); } catch (nativeErr) { console.warn('Gagal menyimpan audio ke storage native:', nativeErr); } }
-      await saveSongToDB(id, file.name, arrayBuffer, filePath, file.type || 'audio/mpeg');
-      const blob = new Blob([arrayBuffer], { type: file.type || 'audio/mpeg' }); const blobUrl = URL.createObjectURL(blob);
-      setPlaylist(prev => { const updated = [...prev, { id, name: file.name, blobUrl }]; setCurrentSongIndex(updated.length - 1); return updated; });
-      setIsMusicPlaying(true); showToast(filePath ? "Lagu berhasil disimpan di penyimpanan aplikasi." : "Lagu berhasil ditambahkan!");
-    } catch (err) { console.error("Gagal upload lagu:", err); showToast("Gagal mengunggah lagu. Periksa kembali file."); }
-  };
-
-  const deleteSong = async (id) => {
-    playSound('click', isSoundOn);
-    try {
-      await deleteSongFromDB(id);
-      setPlaylist(prev => { const updated = prev.filter(s => s.id !== id); if (updated.length === 0) setIsMusicPlaying(false); return updated; });
-      const song = playlist.find(s => s.id === id); if (song && song.blobUrl) URL.revokeObjectURL(song.blobUrl);
-      showToast("Lagu dihapus.");
-    } catch (e) { console.error("Gagal hapus lagu:", e); showToast("Gagal menghapus lagu."); }
-  };
 
   const checkAppUpdateManual = async (isManual = false) => {
     if (isManual) showToast("Mengecek pembaruan...");
@@ -552,7 +419,6 @@ function App() {
   // Auto Save
   const saveData = useCallback(async () => {
     if (!activeAccountId || isOnboarding) return;
-    setIsAutoSaving(true);
     try {
       localStorage.setItem(`life_memories_${activeAccountId}`, JSON.stringify(memories || []));
       localStorage.setItem(`life_notes_${activeAccountId}`, JSON.stringify(notes || []));
@@ -598,25 +464,13 @@ function App() {
         }
       }
       // === UPDATE STREAK HARIAN ===
-      const todayStr = new Date().toDateString();
       setWritingStreak(prev => {
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-        const yesterdayStr = yesterday.toDateString();
-        let newStreak;
-        if (prev.lastDate === todayStr) {
-          newStreak = prev; // Sudah nulis hari ini
-        } else if (prev.lastDate === yesterdayStr) {
-          newStreak = { count: prev.count + 1, lastDate: todayStr }; // Lanjut streak
-        } else {
-          newStreak = { count: 1, lastDate: todayStr }; // Reset
-        }
+        const newStreak = advanceStreak(prev);
         localStorage.setItem('writing_streak', JSON.stringify(newStreak));
         return newStreak;
       });
 
     } catch (e) { console.error("Error simpan data:", e); }
-    setTimeout(() => setIsAutoSaving(false), 500);
   }, [memories, notes, bucketList, timeCapsules, reminders, timetable, anniversaryDate, accounts, activeAccountId, isOnboarding]);
 
   // Simpan data dengan DEBOUNCE (Mencegah Lag saat mengetik/input data)
@@ -739,7 +593,7 @@ function App() {
           const na = parseFloat(sa);
           const nb = parseFloat(sb);
           if (!isNaN(na) && !isNaN(nb)) return Math.abs(na - nb) < 1;
-        } catch (e) {}
+        } catch { /* perbandingan gagal: perlakukan sebagai tidak sama */ }
         return false;
       };
 
@@ -887,10 +741,6 @@ function App() {
     const today = new Date(); const bday = new Date(localProfile.birthDate);
     return today.getMonth() === bday.getMonth() && today.getDate() === bday.getDate();
   }, [localProfile?.birthDate]);
-
-  const recapMemories = useMemo(() => {
-    return [...memories].sort(() => 0.5 - Math.random()).slice(0, 5);
-  }, [memories]);
 
   useEffect(() => {
     if (isBirthdayToday && !isOnboarding && memories.length > 0) {
@@ -1194,7 +1044,6 @@ function App() {
     return () => clearInterval(intervalId);
   }, [timeCapsules, reminders, isBirthdayToday, userAge, activeAccountId, localProfile, isSoundOn]);
 
-  const dismissNotification = (notif) => { playSound('click', isSoundOn); setActiveNotifications(prev => prev.filter(n => n.id !== notif.id)); if (notif.type === 'capsule') { setTimeCapsules(prev => prev.map(c => c.id === notif.id ? { ...c, notified: true } : c)); } };
 
   const handleNavClick = (id) => {
     const tabOrder = ['dashboard', 'timeline', 'notes', 'gallery', 'timetable', 'capsule', 'bucket'];
@@ -1209,49 +1058,10 @@ function App() {
     playSound('click', isSoundOn);
   };
 
-  const latestMood = useMemo(() => { if (!memories || memories.length === 0) return '😊'; const sorted = [...memories].sort((a, b) => b.createdAt - a.createdAt); return sorted[0].mood || '😊'; }, [memories]);
-
-  const moodThemes = {
-    'Semua': {},
-    '😊': { bg: 'bg-amber-100/40', darkBg: 'bg-amber-950/30', orb1: 'bg-yellow-400/40', orb2: 'bg-orange-300/30', orb3: 'bg-teal-200/20', accent: 'bg-amber-500', text: 'text-amber-700', darkText: 'text-amber-300', ring: 'ring-amber-200', border: 'border-amber-300/50', btnHover: 'hover:bg-amber-600' },
-    '😂': { bg: 'bg-yellow-100/40', darkBg: 'bg-yellow-950/30', orb1: 'bg-yellow-500/40', orb2: 'bg-amber-400/30', orb3: 'bg-orange-300/20', accent: 'bg-yellow-500', text: 'text-yellow-700', darkText: 'text-yellow-300', ring: 'ring-yellow-200', border: 'border-yellow-300/50', btnHover: 'hover:bg-yellow-600' },
-    '😁': { bg: 'bg-yellow-50/50', darkBg: 'bg-yellow-900/20', orb1: 'bg-yellow-400/30', orb2: 'bg-orange-200/20', orb3: 'bg-white/10', accent: 'bg-yellow-400', text: 'text-yellow-600', darkText: 'text-yellow-200', ring: 'ring-yellow-100', border: 'border-yellow-200/50', btnHover: 'hover:bg-yellow-500' },
-    '🥰': { bg: 'bg-rose-100/40', darkBg: 'bg-rose-950/30', orb1: 'bg-pink-400/40', orb2: 'bg-rose-300/40', orb3: 'bg-purple-300/20', accent: 'bg-rose-500', text: 'text-rose-700', darkText: 'text-rose-300', ring: 'ring-rose-200', border: 'border-rose-300/50', btnHover: 'hover:bg-rose-600' },
-    '😍': { bg: 'bg-rose-100/50', darkBg: 'bg-rose-900/30', orb1: 'bg-pink-500/30', orb2: 'bg-rose-400/20', orb3: 'bg-red-300/10', accent: 'bg-rose-500', text: 'text-rose-600', darkText: 'text-rose-300', ring: 'ring-rose-200', border: 'border-rose-300/50', btnHover: 'hover:bg-rose-600' },
-    '🤩': { bg: 'bg-violet-100/40', darkBg: 'bg-violet-950/30', orb1: 'bg-yellow-400/30', orb2: 'bg-violet-400/30', orb3: 'bg-amber-300/20', accent: 'bg-violet-500', text: 'text-violet-700', darkText: 'text-violet-300', ring: 'ring-violet-200', border: 'border-violet-300/50', btnHover: 'hover:bg-violet-600' },
-    '🥳': { bg: 'bg-fuchsia-100/40', darkBg: 'bg-fuchsia-950/30', orb1: 'bg-fuchsia-400/40', orb2: 'bg-pink-400/30', orb3: 'bg-purple-300/20', accent: 'bg-fuchsia-500', text: 'text-fuchsia-700', darkText: 'text-fuchsia-300', ring: 'ring-fuchsia-200', border: 'border-fuchsia-300/50', btnHover: 'hover:bg-fuchsia-600' },
-    '😎': { bg: 'bg-slate-200/40', darkBg: 'bg-slate-900/40', orb1: 'bg-slate-400/40', orb2: 'bg-gray-400/30', orb3: 'bg-zinc-300/20', accent: 'bg-slate-700', text: 'text-slate-800', darkText: 'text-slate-300', ring: 'ring-slate-300', border: 'border-slate-400/50', btnHover: 'hover:bg-slate-800' },
-    '😔': { bg: 'bg-slate-300/40', darkBg: 'bg-slate-900/40', orb1: 'bg-slate-500/40', orb2: 'bg-blue-400/20', orb3: 'bg-indigo-300/20', accent: 'bg-slate-600', text: 'text-slate-800', darkText: 'text-slate-300', ring: 'ring-slate-400', border: 'border-slate-400/50', btnHover: 'hover:bg-slate-700' },
-    '😢': { bg: 'bg-blue-200/40', darkBg: 'bg-blue-950/30', orb1: 'bg-blue-500/30', orb2: 'bg-slate-400/30', orb3: 'bg-indigo-300/20', accent: 'bg-blue-600', text: 'text-blue-800', darkText: 'text-blue-300', ring: 'ring-blue-300', border: 'border-blue-400/50', btnHover: 'hover:bg-blue-700' },
-    '😭': { bg: 'bg-indigo-200/40', darkBg: 'bg-indigo-950/30', orb1: 'bg-indigo-500/30', orb2: 'bg-blue-400/30', orb3: 'bg-sky-300/20', accent: 'bg-indigo-600', text: 'text-indigo-800', darkText: 'text-indigo-300', ring: 'ring-indigo-300', border: 'border-indigo-400/50', btnHover: 'hover:bg-indigo-700' },
-    '🥺': { bg: 'bg-sky-100/50', darkBg: 'bg-sky-950/30', orb1: 'bg-sky-400/30', orb2: 'bg-indigo-200/20', orb3: 'bg-white/10', accent: 'bg-sky-400', text: 'text-sky-700', darkText: 'text-sky-300', ring: 'ring-sky-200', border: 'border-sky-300/50', btnHover: 'hover:bg-sky-500' },
-    '😡': { bg: 'bg-red-200/40', darkBg: 'bg-red-950/30', orb1: 'bg-red-600/30', orb2: 'bg-rose-500/30', orb3: 'bg-orange-400/20', accent: 'bg-red-700', text: 'text-red-900', darkText: 'text-red-300', ring: 'ring-red-400', border: 'border-red-500/50', btnHover: 'hover:bg-red-800' },
-    '😤': { bg: 'bg-red-100/40', darkBg: 'bg-red-950/25', orb1: 'bg-red-500/30', orb2: 'bg-orange-400/20', orb3: 'bg-amber-300/20', accent: 'bg-red-600', text: 'text-red-800', darkText: 'text-red-300', ring: 'ring-red-300', border: 'border-red-400/50', btnHover: 'hover:bg-red-700' },
-    '😴': { bg: 'bg-indigo-950/20', darkBg: 'bg-indigo-950/40', orb1: 'bg-purple-600/30', orb2: 'bg-indigo-600/30', orb3: 'bg-slate-500/20', accent: 'bg-indigo-700', text: 'text-indigo-900', darkText: 'text-indigo-300', ring: 'ring-indigo-400', border: 'border-indigo-500/50', btnHover: 'hover:bg-indigo-800' },
-    '✨': { bg: 'bg-yellow-100/50', darkBg: 'bg-yellow-950/30', orb1: 'bg-yellow-400/40', orb2: 'bg-amber-400/30', orb3: 'bg-white/40', accent: 'bg-amber-400', text: 'text-amber-700', darkText: 'text-amber-300', ring: 'ring-amber-200', border: 'border-amber-400/50', btnHover: 'hover:bg-amber-500' },
-    '🤔': { bg: 'bg-emerald-100/40', darkBg: 'bg-emerald-950/30', orb1: 'bg-emerald-500/30', orb2: 'bg-teal-400/20', orb3: 'bg-cyan-300/10', accent: 'bg-emerald-500', text: 'text-emerald-800', darkText: 'text-emerald-300', ring: 'ring-emerald-200', border: 'border-emerald-300/50', btnHover: 'hover:bg-emerald-600' },
-    '🧠': { bg: 'bg-teal-100/40', darkBg: 'bg-teal-950/30', orb1: 'bg-teal-500/30', orb2: 'bg-cyan-400/20', orb3: 'bg-indigo-300/20', accent: 'bg-teal-600', text: 'text-teal-800', darkText: 'text-teal-300', ring: 'ring-teal-300', border: 'border-teal-400/50', btnHover: 'hover:bg-teal-700' },
-    '🌊': { bg: 'bg-cyan-100/40', darkBg: 'bg-cyan-950/30', orb1: 'bg-cyan-500/30', orb2: 'bg-teal-400/20', orb3: 'bg-blue-300/20', accent: 'bg-cyan-600', text: 'text-cyan-800', darkText: 'text-cyan-300', ring: 'ring-cyan-300', border: 'border-cyan-400/50', btnHover: 'hover:bg-cyan-700' },
-    '🍕': { bg: 'bg-orange-100/40', darkBg: 'bg-orange-950/30', orb1: 'bg-orange-500/30', orb2: 'bg-red-400/20', orb3: 'bg-amber-300/10', accent: 'bg-orange-500', text: 'text-orange-800', darkText: 'text-orange-300', ring: 'ring-orange-200', border: 'border-orange-300/50', btnHover: 'hover:bg-orange-600' },
-    '🌈': { bg: 'bg-violet-100/50', darkBg: 'bg-violet-950/30', orb1: 'bg-indigo-400/30', orb2: 'bg-purple-400/30', orb3: 'bg-pink-300/20', accent: 'bg-violet-500', text: 'text-violet-700', darkText: 'text-violet-200', ring: 'ring-violet-200', border: 'border-violet-300/50', btnHover: 'hover:bg-violet-600' },
-    '👻': { bg: 'bg-slate-800/20', darkBg: 'bg-slate-950/60', orb1: 'bg-indigo-900/40', orb2: 'bg-slate-700/30', orb3: 'bg-white/10', accent: 'bg-slate-700', text: 'text-slate-900', darkText: 'text-slate-200', ring: 'ring-slate-600', border: 'border-slate-700/50', btnHover: 'hover:bg-slate-900' },
-    '📝': { bg: 'bg-slate-100/40', darkBg: 'bg-slate-900/30', orb1: 'bg-slate-400/40', orb2: 'bg-indigo-300/30', orb3: 'bg-white/20', accent: 'bg-indigo-500', text: 'text-indigo-700', darkText: 'text-indigo-300', ring: 'ring-indigo-200', border: 'border-indigo-300/50', btnHover: 'hover:bg-indigo-600' }
-  };
+  const latestMood = useMemo(() => getLatestMood(memories), [memories]);
 
   const activeMoodKey = selectedMoodFilter === 'Semua' ? latestMood : selectedMoodFilter;
-  const theme = moodThemes[activeMoodKey] || moodThemes['😊'];
-  const themeGradientFrom = theme.accent ? theme.accent.replace('bg-', 'from-') : 'from-slate-500';
-  // Dark mode helpers — use mood-tinted dark backgrounds
-  const dm = isDarkMode; // shorthand
-  const dmBg = dm ? (theme.darkBg || 'bg-slate-950/30') : theme.bg;
-  const dmCard = dm ? 'bg-slate-800/80 border-slate-700/50' : 'bg-white border-slate-100';
-  const dmCard2 = dm ? 'bg-slate-800/60' : 'bg-slate-50';
-  const dmText = dm ? 'text-slate-200' : 'text-slate-800';
-  const dmText2 = dm ? 'text-slate-300' : 'text-slate-600';
-  const dmText3 = dm ? 'text-slate-400' : 'text-slate-500';
-  const dmBorder = dm ? 'border-slate-700' : 'border-slate-200';
-  const dmInput = dm ? 'bg-slate-700/50 border-slate-600 text-slate-200 focus:bg-slate-700 focus:border-indigo-400' : 'bg-slate-50 border-slate-100 focus:bg-white focus:border-indigo-400';
-  const dmBtn = dm ? 'bg-slate-700/60 border-slate-600 text-slate-300 hover:bg-slate-600' : 'bg-white/80 border-white/50 text-slate-600';
+  const { theme, themeGradientFrom, dmBg, dmText } = getThemeTokens(isDarkMode, activeMoodKey);
 
   const personalSuggestion = useMemo(() => {
     if (['😔', '😢', '😭'].includes(activeMoodKey)) return { icon: <Coffee className="text-blue-600" />, text: `Hai ${localProfile.name}, hatimu sedang mendung ya? Coba tuliskan satu hal kecil yang bikin kamu tersenyum hari ini.`, action: "Catat Hal Manis" };
@@ -1261,54 +1071,11 @@ function App() {
     return { icon: <Sparkles className="text-amber-600" />, text: `Halo ${localProfile.name}! Apa jejak langkah yang ingin kamu tinggalkan hari ini?`, action: "Buat Kenangan" };
   }, [activeMoodKey, localProfile.name]);
 
-  const getTodayDate = () => new Date().toISOString().split('T')[0];
-  const getTomorrowDate = () => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().split('T')[0]; };
-
-  const [entryType, setEntryType] = useState('memory');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [memoryTitle, setMemoryTitle] = useState('');
-  const [memoryDate, setMemoryDate] = useState(getTodayDate());
-  const [memoryMedia, setMemoryMedia] = useState([]);
-  const [memoryMood, setMemoryMood] = useState('😊');
-  const [memoryCategory, setMemoryCategory] = useState('Momen Biasa');
-  const [memoryContent, setMemoryContent] = useState('');
-  const [isFavorite, setIsFavorite] = useState(false);
-
-  const fileInputRef = useRef(null);
-  const profileInputRef = useRef(null);
-  const modalRef = useRef(null);
-
-  const [noteTitle, setNoteTitle] = useState('');
-  const [noteContent, setNoteContent] = useState('');
-  const [noteColor, setNoteColor] = useState('bg-slate-50');
-  const [noteMood, setNoteMood] = useState('📝');
-  const [noteMode, setNoteMode] = useState('text');
-  const [drawColor, setDrawColor] = useState('#1e293b');
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [drawHistory, setDrawHistory] = useState([]);
-
-  const canvasRef = useRef(null);
-  const cropCanvasRef = useRef(null);
-
-  const [bucketTitle, setBucketTitle] = useState('');
-  const [capsuleTitle, setCapsuleTitle] = useState('');
-  const [capsuleContent, setCapsuleContent] = useState('');
-  const [capsuleUnlockDate, setCapsuleUnlockDate] = useState(getTomorrowDate());
-  const [reminderTitle, setReminderTitle] = useState('');
-  const [reminderContent, setReminderContent] = useState('');
-  const [reminderDeadline, setReminderDeadline] = useState(getTomorrowDate());
-  const [reminderTime, setReminderTime] = useState('09:00');
-  const [isAlarm, setIsAlarm] = useState(false);
-  const [scheduleTitle, setScheduleTitle] = useState('');
-  const [scheduleDay, setScheduleDay] = useState(['Senin']); // Diubah menjadi array untuk multi-select hari
-  const [scheduleStart, setScheduleStart] = useState('08:00');
-  const [scheduleEnd, setScheduleEnd] = useState('10:00');
-  const [scheduleLocation, setScheduleLocation] = useState('');
+  const { entryType, setEntryType, isSubmitting, setIsSubmitting, memoryTitle, setMemoryTitle, memoryDate, setMemoryDate, memoryMedia, setMemoryMedia, memoryMood, setMemoryMood, memoryCategory, setMemoryCategory, memoryContent, setMemoryContent, isFavorite, setIsFavorite, fileInputRef, profileInputRef, modalRef, noteTitle, setNoteTitle, noteContent, setNoteContent, noteColor, setNoteColor, noteMood, setNoteMood, noteMode, setNoteMode, drawColor, setDrawColor, isDrawing, setIsDrawing, drawHistory, setDrawHistory, canvasRef, bucketTitle, setBucketTitle, capsuleTitle, setCapsuleTitle, capsuleContent, setCapsuleContent, capsuleUnlockDate, setCapsuleUnlockDate, reminderTitle, setReminderTitle, reminderContent, setReminderContent, reminderDeadline, setReminderDeadline, reminderTime, setReminderTime, isAlarm, setIsAlarm, scheduleTitle, setScheduleTitle, scheduleDay, setScheduleDay, scheduleStart, setScheduleStart, scheduleEnd, setScheduleEnd, scheduleLocation, setScheduleLocation, resetForm } = useEntryForm({ setIsEditMode, setEditingId });
   const [activeTimetableDay, setActiveTimetableDay] = useState('Senin');
   const [agendaSubTab, setAgendaSubTab] = useState('tasks');
   // State countdown lama sudah dihapus
 
-  const bgAudioRef = useRef(null);
   const musicInputRef = useRef(null);
   const shareCardRef = useRef(null);
   const onboardingProfileInputRef = useRef(null);
@@ -1352,8 +1119,6 @@ function App() {
     touchStartY.current = null;
   }, [activeTab, isModalOpen, isDetailOpen, isSettingsOpen, isInboxOpen, isOnboarding, isLocked, isSoundOn]);
 
-  const moods = ['😊', '😂', '😁', '🥰', '😍', '🥳', '🤩', '😎', '😔', '😢', '😭', '🥺', '😡', '😤', '😴', '✨', '🤔', '👻', '🍕', '🌈', '🧠', '🌊', '📝'];
-  const categories = [{ label: 'Romantis', icon: <Heart size={12} /> }, { label: 'Keluarga', icon: <Users size={12} /> }, { label: 'Pertemanan', icon: <Users size={12} /> }, { label: 'Petualangan', icon: <ImageIcon size={12} /> }, { label: 'Pencapaian', icon: <Sparkles size={12} /> }, { label: 'Pelajaran', icon: <Heart size={12} /> }, { label: 'Pekerjaan', icon: <Star size={12} /> }, { label: 'Pendidikan', icon: <Star size={12} /> }, { label: 'Kesehatan', icon: <Activity size={12} /> }, { label: 'Hobi', icon: <Star size={12} /> }, { label: 'Hiburan', icon: <Star size={12} /> }, { label: 'Makanan & Minuman', icon: <Coffee size={12} /> }, { label: 'Perayaan', icon: <Sparkles size={12} /> }, { label: 'Melepaskan', icon: <Sparkles size={12} /> }, { label: 'Momen Biasa', icon: <Smile size={12} /> }];
   const pastelColors = [{ bg: 'bg-indigo-50', border: 'border-indigo-200' }, { bg: 'bg-rose-50', border: 'border-rose-200' }, { bg: 'bg-amber-50', border: 'border-amber-200' }, { bg: 'bg-teal-50', border: 'border-teal-200' }, { bg: 'bg-slate-100', border: 'border-slate-300' }, { bg: 'bg-purple-50', border: 'border-purple-200' }];
   const brushColors = ['#1e293b', '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
 
@@ -1439,11 +1204,11 @@ function App() {
           } else if (file.type.startsWith('image/')) { const base64 = await compressImage(file); newMedia.push({ type: 'image', src: base64, thumbnail: base64 }); }
         }
         setMemoryMedia(prev => [...prev, ...newMedia]);
-      } catch (err) { showToast("Gagal memproses media."); } setIsSubmitting(false);
+      } catch { showToast("Gagal memproses media."); } setIsSubmitting(false);
     }
   };
 
-  const handleProfilePicChange = async (e) => { const file = e.target.files[0]; if (file) { try { const base64 = await compressImage(file, 400); setAccounts(prev => prev.map(a => a.id === activeAccountId ? { ...a, image: base64 } : a)); } catch (err) { showToast("Gagal mengunggah foto."); } } };
+  const handleProfilePicChange = async (e) => { const file = e.target.files[0]; if (file) { try { const base64 = await compressImage(file, 400); setAccounts(prev => prev.map(a => a.id === activeAccountId ? { ...a, image: base64 } : a)); } catch { showToast("Gagal mengunggah foto."); } } };
 
   const handleCreateAccount = () => { playSound('click', isSoundOn); const name = prompt("Masukkan nama akun baru:"); if (!name) return; const newId = `acc_${Date.now()}`; const newAcc = { id: newId, name, bio: 'Karakter baru dalam cerita.', avatar: '🌱', image: null, birthDate: '', notificationTime: '17:00', performanceMode: 'high', showDashboard: true }; setAccounts(prev => [...prev, newAcc]); setActiveAccountId(newId); };
 
@@ -1463,7 +1228,6 @@ function App() {
     }
   };
 
-  const resetForm = () => { setMemoryTitle(''); setMemoryDate(getTodayDate()); setMemoryMedia([]); setMemoryMood('😊'); setMemoryCategory('Momen Biasa'); setMemoryContent(''); setIsFavorite(false); setNoteTitle(''); setNoteContent(''); setNoteColor('bg-slate-50'); setNoteMood('📝'); setNoteMode('text'); setBucketTitle(''); setCapsuleTitle(''); setCapsuleContent(''); setCapsuleUnlockDate(getTomorrowDate()); setReminderTitle(''); setReminderContent(''); setReminderDeadline(getTomorrowDate()); setScheduleTitle(''); setScheduleLocation(''); setScheduleStart('08:00'); setScheduleEnd('10:00'); setIsEditMode(false); setEditingId(null); };
 
   const handleSubmit = (e) => {
     e.preventDefault(); setIsSubmitting(true);
@@ -1625,9 +1389,9 @@ function App() {
     if (isSharing) return; setIsSharing(true); playSound('click', isSoundOn); showToast("Sedang menyiapkan pratinjau gambar...");
     try {
       let htmlToImage = window.htmlToImage;
-      if (!htmlToImage) { try { await new Promise((resolve, reject) => { const script = document.createElement('script'); script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js'; script.onload = resolve; script.onerror = reject; document.head.appendChild(script); }); htmlToImage = window.htmlToImage; } catch (e) { console.log("Offline mode, HTML-to-image CDN diblokir."); } }
+      if (!htmlToImage) { try { await new Promise((resolve, reject) => { const script = document.createElement('script'); script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js'; script.onload = resolve; script.onerror = reject; document.head.appendChild(script); }); htmlToImage = window.htmlToImage; } catch { console.log("Offline mode, HTML-to-image CDN diblokir."); } }
       let dataUrl = null; let fileName = `MyStoryBook_${(item.title || 'Jejak').replace(/[^a-zA-Z0-9]/g, '_')}.png`;
-      if (htmlToImage && shareCardRef.current) { await new Promise(r => setTimeout(r, 600)); try { dataUrl = await htmlToImage.toPng(shareCardRef.current, { quality: 1, pixelRatio: 2, backgroundColor: '#f8fafc', style: { transform: 'none', left: '0', top: '0', position: 'relative' } }); } catch (err) { console.log("Render gagal, menggunakan fallback gambar asli."); } }
+      if (htmlToImage && shareCardRef.current) { await new Promise(r => setTimeout(r, 600)); try { dataUrl = await htmlToImage.toPng(shareCardRef.current, { quality: 1, pixelRatio: 2, backgroundColor: '#f8fafc', style: { transform: 'none', left: '0', top: '0', position: 'relative' } }); } catch { console.log("Render gagal, menggunakan fallback gambar asli."); } }
       if (!dataUrl) { if (item.media && item.media.length > 0 && item.media[0].type === 'image') { dataUrl = item.media[0].src; fileName = `MyStoryBook_Momen_${item.id}.png`; } else if (item.drawImage) { dataUrl = item.drawImage; fileName = `MyStoryBook_Catatan_${item.id}.png`; } }
       setShareModal({ isOpen: true, dataUrl: dataUrl, title: item.title, fileName: fileName, rawItem: item });
     } catch (error) { console.error("Gagal menyiapkan gambar:", error); showToast("Gagal menyiapkan gambar. Coba lagi."); }
@@ -1643,14 +1407,14 @@ function App() {
           try {
             await Filesystem.writeFile({ path: `Download/${shareModal.fileName}`, data: base64Data, directory: Directory.ExternalStorage });
             showToast("Tersimpan di folder Download!");
-          } catch(e) {
+          } catch {
             await Filesystem.writeFile({ path: shareModal.fileName, data: base64Data, directory: Directory.Documents });
             showToast("Tersimpan di File Manager > Documents!");
           }
         } catch (e) { console.error("Download Native error:", e); showToast("Gagal mengunduh. Gunakan tombol Bagikan."); }
       } else {
         try { const link = document.createElement('a'); link.href = shareModal.dataUrl; link.download = shareModal.fileName; document.body.appendChild(link); link.click(); document.body.removeChild(link); showToast("Gambar berhasil diunduh!"); }
-        catch (e) { showToast("Gagal mengunduh gambar."); }
+        catch { showToast("Gagal mengunduh gambar."); }
       }
     } else { navigator.clipboard.writeText(`Judul: ${shareModal.title}\n\nDari My Story Book`); showToast("Teks berhasil disalin!"); }
   };
@@ -1679,22 +1443,7 @@ function App() {
     }
   };
 
-  const processList = (list, type) => {
-    if (!list || !Array.isArray(list)) return [];
-    let filtered = list.filter(item => { const matchTitle = item.title ? String(item.title).toLowerCase().includes(debouncedSearchQuery.toLowerCase()) : false; const matchContent = item.content ? String(item.content).toLowerCase().includes(debouncedSearchQuery.toLowerCase()) : false; const matchMood = selectedMoodFilter === 'Semua' || item.mood === selectedMoodFilter; return (matchTitle || matchContent || debouncedSearchQuery === '') && matchMood; });
-    if (showFavoritesOnly) filtered = filtered.filter(item => item.isFavorite);
-    return filtered.sort((a, b) => sortOrder === 'newest' ? b.createdAt - a.createdAt : a.createdAt - b.createdAt);
-  };
-
-  const galleryItems = useMemo(() => {
-    const memoryImages = (memories || []).filter(m => { const ml = m.media || (m.images ? m.images.map(img => ({ type: 'image', src: img, thumbnail: img })) : (m.image ? [{ type: 'image', src: m.image, thumbnail: m.image }] : [])); return ml.length > 0; }).map(m => ({ ...m, galleryType: 'memory', displayMedia: m.media?.[0] || { type: 'image', src: m.image, thumbnail: m.image } }));
-    const noteImages = (notes || []).filter(n => n.drawImage).map(n => ({ ...n, galleryType: 'note', displayMedia: { type: 'image', src: n.drawImage, thumbnail: n.drawImage } }));
-    return [...memoryImages, ...noteImages];
-  }, [memories, notes]);
-
-  const filteredMemories = useMemo(() => processList(memories, 'timeline'), [memories, debouncedSearchQuery, selectedMoodFilter, showFavoritesOnly, sortOrder]);
-  const filteredNotes = useMemo(() => processList(notes, 'notes'), [notes, debouncedSearchQuery, selectedMoodFilter, showFavoritesOnly, sortOrder]);
-  const filteredGallery = useMemo(() => processList(galleryItems, 'gallery'), [galleryItems, debouncedSearchQuery, selectedMoodFilter, showFavoritesOnly, sortOrder]);
+  const { filteredMemories, filteredNotes, filteredGallery } = useFilteredLists({ memories, notes, search: { debouncedSearchQuery, selectedMoodFilter, sortOrder, showFavoritesOnly } });
 
   const exportData = async () => {
     playSound('click', isSoundOn);
@@ -1706,7 +1455,7 @@ function App() {
         try {
           await Filesystem.writeFile({ path: `Download/${fileName}`, data: jsonString, directory: Directory.ExternalStorage, encoding: Encoding.UTF8 });
           showToast("Data dicadangkan ke folder Download HP Anda!");
-        } catch(e) {
+        } catch {
           await Filesystem.writeFile({ path: fileName, data: jsonString, directory: Directory.Documents, encoding: Encoding.UTF8 });
           showToast("Data dicadangkan ke folder Documents HP Anda!");
         }
@@ -1724,7 +1473,7 @@ function App() {
         const data = JSON.parse(event.target.result);
         if (data.memories) setMemories(data.memories); if (data.notes) setNotes(data.notes); if (data.bucketList) setBucketList(data.bucketList); if (data.timeCapsules) setTimeCapsules(data.timeCapsules); if (data.reminders) setReminders(data.reminders); if (data.timetable) setTimetable(data.timetable); if (data.anniversaryDate) setAnniversaryDate(data.anniversaryDate);
         playSound('success', isSoundOn); showToast("Data berhasil dipulihkan!"); setIsSettingsOpen(false);
-      } catch (err) { showToast("Format file salah."); }
+      } catch { showToast("Format file salah."); }
     };
     reader.readAsText(file);
   };
@@ -1733,7 +1482,7 @@ function App() {
     if (!memories || memories.length === 0) return [];
     const counted = moods.map(m => { return { emoji: m, count: memories.filter(item => item.mood === m).length }; }).filter(m => m.count > 0).sort((a, b) => b.count - a.count);
     return counted;
-  }, [memories, moods]);
+  }, [memories]);
 
   const stats = useMemo(() => {
     if (!memories || memories.length === 0) return [];
@@ -1747,106 +1496,9 @@ function App() {
     return `Momen ini tertulis pada lembaran cerita tahun ${year} ${age}. Sebuah jejak yang layak untuk terus dikenang.`;
   };
 
-  const renderBirthdayRecap = () => {
-    if (!isRecapOpen) return null;
-    const photoMemories = memories.filter(m => m.image || m.media?.[0]?.src).slice(0, 4);
-    const slides = [
-      {
-        title: "Perjalanan Spesialmu",
-        content: `Hari ini sangat spesial, ${localProfile.name}. Mari lihat kembali kepingan jejak indah yang telah kamu ukir.`,
-        icon: <Sparkles size={80} className="text-amber-400 animate-bounce drop-shadow-[0_0_15px_rgba(251,191,36,0.8)]" />
-      },
-      {
-        title: "Kepingan Kenangan",
-        content: "Beberapa potret indah yang telah mewarnai hari-harimu di My Story Book.",
-        customVisual: (
-          <div className="relative w-full h-56 sm:h-72 my-6 flex justify-center items-center">
-            {photoMemories.length > 0 ? photoMemories.map((m, i) => (
-              <motion.div
-                key={m.id}
-                initial={{ opacity: 0, scale: 0.5, rotate: 0 }}
-                animate={{ opacity: 1, scale: 1, rotate: (i === 0 ? -15 : i === 1 ? 15 : i === 2 ? -5 : 10) }}
-                transition={{ delay: i * 0.3, type: 'spring' }}
-                className="absolute w-36 h-36 sm:w-44 sm:h-44 rounded-2xl overflow-hidden border-4 border-white shadow-2xl"
-                style={{ left: i === 0 ? '5%' : i === 1 ? '55%' : i === 2 ? '25%' : '40%', top: i === 0 ? '5%' : i === 1 ? '20%' : i === 2 ? '40%' : '10%', zIndex: i }}
-              >
-                <img src={m.image || m.media?.[0]?.src} alt="kenangan" className="w-full h-full object-cover" />
-              </motion.div>
-            )) : <div className="text-white/20"><ImageIcon size={100} /></div>}
-          </div>
-        )
-      },
-      {
-        title: "Kolektor Jejak",
-        content: `Kamu telah mengabadikan ${memories.length} momen berharga dan menulis ${notes.length} catatan pikiran. Teruslah melangkah!`,
-        icon: <Crown size={80} className="text-yellow-400 drop-shadow-[0_0_15px_rgba(250,204,21,0.8)] animate-pulse" />
-      },
-      {
-        title: "Harapan Baru",
-        content: "Semoga tahun ini membawa lebih banyak tawa, cerita manis, dan pencahaian yang luar biasa. Selamat Ulang Tahun!",
-        icon: <PartyPopper size={80} className="text-rose-400 animate-bounce drop-shadow-[0_0_15px_rgba(244,114,182,0.8)]" />
-      }
-    ];
-
-    return (
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[1000] flex items-center justify-center p-4 sm:p-6 bg-slate-950/95 overflow-hidden">
-        <div className="absolute inset-0 pointer-events-none">
-          {[...Array(20)].map((_, i) => (
-            <motion.div
-              key={i}
-              initial={{ y: -20, x: Math.random() * window.innerWidth, opacity: 1 }}
-              animate={{ y: window.innerHeight + 20, rotate: 360 }}
-              transition={{ duration: 3 + Math.random() * 4, repeat: Infinity, ease: "linear" }}
-              className="absolute text-xl"
-            >
-              {['✨', '🎈', '🎉', '🎁', '⭐'][Math.floor(Math.random() * 5)]}
-            </motion.div>
-          ))}
-        </div>
-
-        <motion.div
-          key={recapSlide}
-          initial={{ opacity: 0, scale: 0.9, x: 50 }}
-          animate={{ opacity: 1, scale: 1, x: 0 }}
-          exit={{ opacity: 0, scale: 0.9, x: -50 }}
-          transition={{ type: "spring", stiffness: 200, damping: 20 }}
-          className="bg-white/10 backdrop-blur-2xl border border-white/20 rounded-[3.5rem] p-8 sm:p-14 w-full max-w-lg text-center shadow-[0_0_80px_rgba(251,191,36,0.2)] relative overflow-hidden flex flex-col items-center z-10"
-        >
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-white/10 flex">
-            {slides.map((_, i) => (
-              <div key={i} className="h-full flex-1 border-r border-slate-900/50">
-                <div className={`h-full bg-gradient-to-r from-amber-400 to-yellow-600 transition-all duration-500 ${i <= recapSlide ? 'w-full' : 'w-0'}`}></div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex-1 flex flex-col items-center justify-center py-6">
-            {slides[recapSlide].customVisual ? slides[recapSlide].customVisual : slides[recapSlide].icon}
-            <h2 className="text-3xl sm:text-4xl font-black font-serif text-white mt-8 mb-4 leading-tight drop-shadow-md">{slides[recapSlide].title}</h2>
-            <p className="text-slate-300 text-sm sm:text-base leading-relaxed italic drop-shadow-sm font-medium px-4">"{slides[recapSlide].content}"</p>
-          </div>
-
-          <div className="mt-10 flex items-center gap-4 w-full relative z-10">
-            {recapSlide > 0 && (
-              <button onClick={() => { setRecapSlide(prev => prev - 1); playSound('click', isSoundOn); }} className="p-4 rounded-2xl bg-white/10 text-white hover:bg-white/20 transition-all border border-white/20 backdrop-blur-md">
-                <ChevronLeft size={24} />
-              </button>
-            )}
-            {recapSlide < slides.length - 1 ? (
-              <button onClick={() => { setRecapSlide(prev => prev + 1); playSound('click', isSoundOn); }} className="flex-1 py-4 sm:py-5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-600 text-white font-black uppercase tracking-widest text-xs shadow-[0_0_25px_rgba(251,191,36,0.5)] hover:scale-[1.02] active:scale-95 transition-all border border-amber-400/50">Selanjutnya</button>
-            ) : (
-              <button onClick={() => { setIsRecapOpen(false); playSound('success', isSoundOn); }} className="flex-1 py-4 sm:py-5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-white font-black uppercase tracking-widest text-xs shadow-[0_0_25px_rgba(52,211,153,0.5)] hover:scale-[1.02] active:scale-95 transition-all border border-emerald-400/50">Mulai Tahun Baru!</button>
-            )}
-          </div>
-        </motion.div>
-      </motion.div>
-    );
-  };
   const dashboardView = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0];
     const todaysSchedule = (timetable || []).filter(t => t.day === new Date().toLocaleDateString('id-ID', { weekday: 'long' }));
     const activeReminders = (reminders || []).filter(r => !r.completed);
-    const todayReminders = activeReminders.filter(r => r.deadline === today);
     const recentMemories = (memories || []).slice(0, 3);
 
     return (
@@ -2067,7 +1719,7 @@ function App() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-8">
-            {list.map((m, idx) => (
+            {list.map((m) => (
               <motion.div 
                 key={m.id} 
                   {...getAnimProps(perfMode, { opacity: 0, y: 20 }, { opacity: 1, y: 0 }, { duration: 0.2 })}
@@ -3738,7 +3390,7 @@ function App() {
                                 }
                                 if (found > 0) { showToast("Data dipulihkan. Memuat ulang..."); setTimeout(() => window.location.reload(), 1000); }
                                 else { showToast("Data native tidak ditemukan."); }
-                              } catch (e) { showToast("Gagal akses storage."); }
+                              } catch { showToast("Gagal akses storage."); }
                             }}
                             className="w-full py-4 bg-amber-50 text-amber-600 border border-amber-200 rounded-2xl font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-2"
                           >
@@ -4083,7 +3735,7 @@ function App() {
 
         {/* --- RECAP ULANG TAHUN OVERLAY --- */}
         <AnimatePresence>
-          {isRecapOpen && renderBirthdayRecap()}
+          {isRecapOpen && (<BirthdayRecap isOpen={isRecapOpen} memories={memories} notes={notes} profileName={localProfile.name} recapSlide={recapSlide} setRecapSlide={setRecapSlide} setIsRecapOpen={setIsRecapOpen} isSoundOn={isSoundOn} />)}
         </AnimatePresence>
 
         {/* --- ALARM MODAL --- */}
