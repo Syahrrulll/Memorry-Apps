@@ -1,18 +1,15 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Preferences } from '@capacitor/preferences';
-import { App as CapApp } from '@capacitor/app';
-import { LocalNotifications } from '@capacitor/local-notifications';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share as CapShare } from '@capacitor/share';
 
-import { APP_VERSION, UPDATE_JSON_URL, CONTACT_EMAIL, CAP_APP } from './lib/constants.js';
+import { APP_VERSION, CONTACT_EMAIL, CAP_APP } from './lib/constants.js';
 import { AndroidWidgetBridge } from './lib/capacitor.js';
 import { getGreetingData, lifeQuotes, compressImage, generateVideoThumbnail } from './lib/utils.js';
 import { playSound } from './lib/sound.js';
 import { cardVariants, tabSlideVariants, navLeftVariants, navRightVariants, getAnimProps } from './lib/animations.js';
 import { getThemeTokens, getLatestMood } from './lib/theme.js';
-import { loadStreak, advanceStreak } from './lib/streak.js';
+import { loadStreak } from './lib/streak.js';
 import { useToast } from './hooks/useToast.js';
 import { useSearchFilter } from './hooks/useSearchFilter.js';
 import { useFilteredLists } from './hooks/useFilteredLists.js';
@@ -20,6 +17,11 @@ import { useSettings, fontFamilyMap, displayScaleMap } from './hooks/useSettings
 import { useLock } from './hooks/useLock.js';
 import { useMusic } from './hooks/useMusic.js';
 import { useEntryForm } from './hooks/useEntryForm.js';
+import { useUpdateCheck } from './hooks/useUpdateCheck.js';
+import { useNotifications } from './hooks/useNotifications.js';
+import { useWidgetSync } from './hooks/useWidgetSync.js';
+import { useCrop } from './hooks/useCrop.js';
+import { useDraw } from './hooks/useDraw.js';
 import BirthdayRecap from './components/BirthdayRecap.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import BackgroundElements from './components/BackgroundElements.jsx';
@@ -113,30 +115,16 @@ function App() {
 
 
 
-  const [cropModal, setCropModal] = useState({ isOpen: false, file: null, src: null });
-  const [cropScale, setCropScale] = useState(1);
-  const [cropPos, setCropPos] = useState({ x: 0, y: 0 });
-  const [isDraggingCrop, setIsDraggingCrop] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [cropAspect, setCropAspect] = useState('1:1'); // '1:1' | '4:3' | '16:9' | 'bebas'
 
   // === STREAK HARIAN ===
   const [writingStreak, setWritingStreak] = useState(loadStreak);
 
-  const [updateInfo, setUpdateInfo] = useState({ available: false, version: '', url: '', changelog: [] });
   const { searchQuery, setSearchQuery, debouncedSearchQuery, selectedMoodFilter, setSelectedMoodFilter, sortOrder, setSortOrder, showFavoritesOnly, setShowFavoritesOnly } = useSearchFilter();
-  const [isInboxOpen, setIsInboxOpen] = useState(false);
-  const [notificationHistory, setNotificationHistory] = useState([]);
-  const [activeNotifications, setActiveNotifications] = useState([]);
-  const [activeAlarm, setActiveAlarm] = useState(null);
   const [isRecapOpen, setIsRecapOpen] = useState(false);
   const [recapSlide, setRecapSlide] = useState(0);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const { toastMsg, showToast } = useToast();
-  const [isStorageReady, setIsStorageReady] = useState(false);
-  const [showPermissionGuide, setShowPermissionGuide] = useState(false);
-  const [dontShowPermissionGuide, setDontShowPermissionGuide] = useState(() => localStorage.getItem('dont_show_perm_guide') === 'true');
-  const [permStatus, setPermStatus] = useState({ overlay: true, exactAlarm: true, notifications: 'granted' });
+  const { updateInfo, setUpdateInfo, checkAppUpdateManual } = useUpdateCheck({ showToast, isOnboarding, setIsSettingsOpen });
   
 
   const [activeAccountId, setActiveAccountId] = useState(() => localStorage.getItem('active_account_id_v2') || 'default');
@@ -210,20 +198,6 @@ function App() {
 
 
 
-  // Load riwayat notifikasi saat akun berubah
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(`notif_history_${activeAccountId}`);
-      setNotificationHistory(saved ? JSON.parse(saved) : []);
-    } catch { setNotificationHistory([]); }
-  }, [activeAccountId]);
-
-  // Simpan riwayat notifikasi saat berubah
-  useEffect(() => {
-    if (activeAccountId) {
-      localStorage.setItem(`notif_history_${activeAccountId}`, JSON.stringify(notificationHistory.slice(0, 50))); // Simpan 50 terakhir
-    }
-  }, [notificationHistory, activeAccountId]);
 
   // Onboarding dipicu oleh state inisial
   useEffect(() => {
@@ -256,115 +230,13 @@ function App() {
   };
 
 
-  const checkAppUpdateManual = async (isManual = false) => {
-    if (isManual) showToast("Mengecek pembaruan...");
-    try {
-      const response = await fetch(UPDATE_JSON_URL + '?t=' + new Date().getTime()); if (!response.ok) throw new Error("Gagal mengambil data");
-      const data = await response.json();
-      if (data && data.version && data.version !== APP_VERSION) { setUpdateInfo({ available: true, version: data.version, url: data.url, changelog: data.changelog || [] }); if (isManual) setIsSettingsOpen(false); }
-      else { if (isManual) showToast("Aplikasi Anda sudah versi terbaru!"); }
-    } catch (e) { if (isManual) showToast("Gagal mengecek. Pastikan internet Anda aktif."); console.log("Cek update offline:", e); }
-  };
 
-  useEffect(() => { const timer = setTimeout(() => { if (!isOnboarding) checkAppUpdateManual(false); }, 3000); return () => clearTimeout(timer); }, [isOnboarding]);
 
-  useEffect(() => {
-    // Memberikan waktu sedikit untuk inisialisasi state dari localStorage
-    const timer = setTimeout(() => setIsStorageReady(true), 1500);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const checkAdvancedPermissions = useCallback(async () => {
-    if (!window.Capacitor || !window.Capacitor.isNativePlatform() || isOnboarding) return;
-    try {
-      const nPerm = await LocalNotifications.checkPermissions();
-
-      let oPerm = true;
-      let ePerm = true;
-      if (window.Capacitor?.isNativePlatform()) {
-        const res = await AndroidWidgetBridge.checkPermissions();
-        oPerm = res.overlay;
-        ePerm = res.exactAlarm;
-      }
-
-      setPermStatus({ overlay: oPerm, exactAlarm: ePerm, notifications: nPerm.display });
-      if (!dontShowPermissionGuide && (!oPerm || !ePerm || nPerm.display !== 'granted')) {
-        setShowPermissionGuide(true);
-      }
-    } catch (e) { console.error("Gagal cek izin:", e); }
-  }, [isOnboarding]);
-
-  useEffect(() => {
-    if (isStorageReady && !isOnboarding) {
-      const timer = setTimeout(() => {
-        checkAdvancedPermissions();
-      }, 3000); // Cukup sekali setelah 3 detik
-      return () => clearTimeout(timer);
-    }
-  }, [isStorageReady, isOnboarding]); // Hilangkan checkAdvancedPermissions dari deps
-
-  const handleRequestOverlay = async () => {
-    if (window.Capacitor?.isNativePlatform()) {
-      await AndroidWidgetBridge.openOverlaySettings();
-      setTimeout(checkAdvancedPermissions, 2000);
-    }
-  };
-  const handleRequestExactAlarm = async () => {
-    if (window.Capacitor?.isNativePlatform()) {
-      await AndroidWidgetBridge.openExactAlarmSettings();
-      setTimeout(checkAdvancedPermissions, 2000);
-    }
-  };
-  const handleRequestNotif = async () => {
-    try {
-      await LocalNotifications.requestPermissions();
-      checkAdvancedPermissions();
-    } catch (e) { console.error(e); }
-  };
 
   // Quote logic extracted to DailyQuote
 
-  const requestNotificationPermission = async () => {
-    if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") { Notification.requestPermission(); }
-    if (window.Capacitor && window.Capacitor.isNativePlatform()) {
-      try {
-        const { LocalNotifications } = await import(/* @vite-ignore */ '@capacitor/local-notifications');
-        await LocalNotifications.requestPermissions();
-        await LocalNotifications.createChannel({ id: 'mystorybook_alerts', name: 'Pemberitahuan Penting', description: 'Notifikasi untuk jadwal, tugas, dan kapsul waktu', importance: 5, visibility: 1, vibration: true });
-
-        // Listener saat notifikasi ditekan (membuka aplikasi)
-        LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
-          const data = action.notification.extra;
-          if (data && data.isAlarm) {
-            setActiveAlarm(data);
-          }
-        });
-
-        // Listener saat notifikasi masuk (ketika aplikasi di background/foreground)
-        LocalNotifications.addListener('localNotificationReceived', (notification) => {
-          const data = notification.extra;
-          if (data && data.isAlarm) {
-            setActiveAlarm(data);
-          }
-        });
-      } catch (e) { console.log("Notif plugin error", e); }
-    }
-  };
-
-  useEffect(() => { requestNotificationPermission(); }, []);
   // Interval extracted to DailyQuote
 
-  // Efek Perulangan Suara Alarm
-  useEffect(() => {
-    let alarmInterval;
-    if (activeAlarm) {
-      playSound('alarm', isSoundOn);
-      alarmInterval = setInterval(() => {
-        playSound('alarm', isSoundOn);
-      }, 1000); // Ulangi setiap 1 detik agar suara terus menerus
-    }
-    return () => clearInterval(alarmInterval);
-  }, [activeAlarm, isSoundOn]);
 
   useEffect(() => {
     let listenerPromise = null;
@@ -416,317 +288,6 @@ function App() {
 
   const daysOfWeek = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
-  // Auto Save
-  const saveData = useCallback(async () => {
-    if (!activeAccountId || isOnboarding) return;
-    try {
-      localStorage.setItem(`life_memories_${activeAccountId}`, JSON.stringify(memories || []));
-      localStorage.setItem(`life_notes_${activeAccountId}`, JSON.stringify(notes || []));
-      localStorage.setItem(`life_bucket_${activeAccountId}`, JSON.stringify(bucketList || []));
-      localStorage.setItem(`life_capsules_${activeAccountId}`, JSON.stringify(timeCapsules || []));
-      localStorage.setItem(`life_reminders_${activeAccountId}`, JSON.stringify(reminders || []));
-      localStorage.setItem(`life_timetable_${activeAccountId}`, JSON.stringify(timetable || []));
-      // Hitung mundur sudah masuk ke reminders
-      localStorage.setItem(`life_start_date_${activeAccountId}`, anniversaryDate || '');
-      localStorage.setItem('local_accounts_v2', JSON.stringify(accounts || []));
-
-      // Sinkronisasi data untuk Widget Android
-      if (window.Capacitor && window.Capacitor.isNativePlatform()) {
-        const today = daysOfWeek[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
-        const todaySchedules = (timetable || []).filter(t => t.day === today).sort((a, b) => (a.timeStart || '').localeCompare(b.timeStart || '')).slice(0, 8);
-        const urgentTasks = (reminders || []).filter(r => !r.completed).sort((a, b) => new Date(a.deadline) - new Date(b.deadline)).slice(0, 15);
-
-        const allCountdowns = (reminders || [])
-          .filter(r => !r.completed && r.deadline)
-          .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
-          .slice(0, 5);
-
-        const widgetData = {
-          updatedAt: Date.now(),
-          latestMood: latestMood || '🌟',
-          schedules: todaySchedules.map(s => ({ title: s.title, time: s.timeStart })),
-          tasks: urgentTasks.map(t => ({ id: t.id, title: t.title, deadline: t.deadline })),
-          countdowns: allCountdowns.map(c => ({ id: c.id, title: c.title, date: c.deadline }))
-        };
-
-        const dataStr = JSON.stringify(widgetData);
-        await Preferences.set({ key: 'widget_data_sync', value: dataStr });
-
-        // Trigger widget update via Bridge Plugin or Fallback
-        try {
-          if (window.AndroidBridge?.updateWidget) {
-            window.AndroidBridge.updateWidget(dataStr);
-          } else {
-            await AndroidWidgetBridge.updateWidget({ data: dataStr });
-          }
-        } catch (err) {
-          console.log("Widget bridge failed:", err);
-        }
-      }
-      // === UPDATE STREAK HARIAN ===
-      setWritingStreak(prev => {
-        const newStreak = advanceStreak(prev);
-        localStorage.setItem('writing_streak', JSON.stringify(newStreak));
-        return newStreak;
-      });
-
-    } catch (e) { console.error("Error simpan data:", e); }
-  }, [memories, notes, bucketList, timeCapsules, reminders, timetable, anniversaryDate, accounts, activeAccountId, isOnboarding]);
-
-  // Simpan data dengan DEBOUNCE (Mencegah Lag saat mengetik/input data)
-  useEffect(() => {
-    if (isOnboarding) return;
-    const timer = setTimeout(() => {
-      saveData();
-    }, 4000); // Perpanjang masa tenang ke 4 detik
-    return () => clearTimeout(timer);
-  }, [saveData, isOnboarding]);
-
-  // Gunakan ref untuk saveData agar listener tidak perlu diregistrasi ulang
-  const saveDataRef = useRef(saveData);
-  useEffect(() => {
-    saveDataRef.current = saveData;
-  }, [saveData]);
-
-  // Fungsi sinkronisasi instan ke widget Native (Bypass Debounce 4 Detik)
-  const syncWidgetDataImmediately = useCallback(async (customReminders, customTimetable, customMemories) => {
-    if (!window.Capacitor || !window.Capacitor.isNativePlatform()) return;
-    try {
-      const activeReminders = customReminders || reminders || [];
-      const activeTimetable = customTimetable || timetable || [];
-      const activeMemories = customMemories || memories || [];
-
-      const currentLatestMood = (() => {
-        if (!activeMemories || activeMemories.length === 0) return '😊';
-        const sorted = [...activeMemories].sort((a, b) => b.createdAt - a.createdAt);
-        return sorted[0].mood || '😊';
-      })();
-
-      const daysOfWeek = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-      const today = daysOfWeek[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
-      const todaySchedules = activeTimetable.filter(t => t.day === today).sort((a, b) => (a.timeStart || '').localeCompare(b.timeStart || '')).slice(0, 8);
-      const urgentTasks = activeReminders.filter(r => !r.completed).sort((a, b) => new Date(a.deadline) - new Date(b.deadline)).slice(0, 15);
-
-      const allCountdowns = activeReminders
-        .filter(r => !r.completed && r.deadline)
-        .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
-        .slice(0, 5);
-
-      const widgetData = {
-        updatedAt: Date.now(),
-        latestMood: currentLatestMood || '🌟',
-        schedules: todaySchedules.map(s => ({ title: s.title, time: s.timeStart })),
-        tasks: urgentTasks.map(t => ({ id: t.id, title: t.title, deadline: t.deadline })),
-        countdowns: allCountdowns.map(c => ({ id: c.id, title: c.title, date: c.deadline }))
-      };
-
-      const dataStr = JSON.stringify(widgetData);
-      await Preferences.set({ key: 'widget_data_sync', value: dataStr });
-
-      // Trigger update native widget
-      try {
-        if (window.AndroidBridge?.updateWidget) {
-          window.AndroidBridge.updateWidget(dataStr);
-        } else {
-          await AndroidWidgetBridge.updateWidget({ data: dataStr });
-        }
-        console.log("Widget sync completed immediately!");
-      } catch (err) {
-        console.log("Widget bridge failed inside syncWidgetDataImmediately:", err);
-      }
-    } catch (err) {
-      console.error("Gagal syncWidgetDataImmediately:", err);
-    }
-  }, [reminders, timetable, memories]);
-
-  // Sinkronisasi tugas selesai dari Widget Android
-  const syncCompletedTasksFromWidget = useCallback(async () => {
-    if (!window.Capacitor || !window.Capacitor.isNativePlatform()) return;
-    try {
-      // === JALUR UTAMA: Baca langsung via Capacitor Preferences (paling andal) ===
-      // Widget Java menulis ke key "_cap_completed_tasks_from_widget" di SharedPreferences
-      // Capacitor Preferences.get({ key: 'completed_tasks_from_widget' }) membaca dari key yang sama
-      let taskIdList = [];
-      try {
-        const prefResult = await Preferences.get({ key: 'completed_tasks_from_widget' });
-        console.log("syncWidget Preferences.get raw:", prefResult?.value);
-        if (prefResult && prefResult.value && prefResult.value !== '[]') {
-          const parsed = JSON.parse(prefResult.value);
-          if (Array.isArray(parsed)) {
-            taskIdList = parsed.map(id => String(id));
-          }
-        }
-      } catch (prefErr) {
-        console.warn("Preferences.get gagal:", prefErr);
-      }
-
-      // === JALUR CADANGAN: Coba plugin jika Preferences kosong ===
-      if (taskIdList.length === 0) {
-        try {
-          const res = await AndroidWidgetBridge.getPendingCompletedTasks();
-          if (res && res.taskIds) {
-            let ids = [];
-            if (Array.isArray(res.taskIds)) {
-              ids = res.taskIds;
-            } else if (typeof res.taskIds === 'object') {
-              ids = Object.values(res.taskIds);
-            }
-            taskIdList = ids.map(id => String(id));
-            console.log("syncWidget plugin fallback taskIds:", taskIdList);
-          }
-        } catch (pluginErr) {
-          console.warn("Plugin fallback gagal:", pluginErr);
-        }
-      }
-
-      if (taskIdList.length === 0) return; // Tidak ada tugas yang diselesaikan
-
-      console.log("=== WIDGET SYNC: Ditemukan tugas selesai dari widget ===", taskIdList);
-
-      // Helper perbandingan ID yang robust
-      const isSameId = (a, b) => {
-        if (a == null || b == null) return false;
-        const sa = String(a).trim();
-        const sb = String(b).trim();
-        if (sa === sb) return true;
-        try {
-          const na = parseFloat(sa);
-          const nb = parseFloat(sb);
-          if (!isNaN(na) && !isNaN(nb)) return Math.abs(na - nb) < 1;
-        } catch { /* perbandingan gagal: perlakukan sebagai tidak sama */ }
-        return false;
-      };
-
-      // 1. Dapatkan activeAccountId
-      const currentActiveAccountId = localStorage.getItem('active_account_id_v2') || activeAccountId || 'default';
-
-      // 2. Baca reminders langsung dari localStorage (source of truth)
-      const remindersKey = `life_reminders_${currentActiveAccountId}`;
-      const currentRemindersStr = localStorage.getItem(remindersKey);
-      let currentReminders = currentRemindersStr ? JSON.parse(currentRemindersStr) : [];
-
-      let updatedAny = false;
-      currentReminders = currentReminders.map(r => {
-        const isCompletedInWidget = taskIdList.some(id => isSameId(id, r.id));
-        if (isCompletedInWidget && !r.completed) {
-          updatedAny = true;
-          console.log(">>> Menandai tugas selesai dari widget:", r.id, r.title);
-          return { ...r, completed: true, completedAt: Date.now() };
-        }
-        return r;
-      });
-
-      // 3. SELALU bersihkan antrean pending tasks (meskipun tidak ada update)
-      // Ini mencegah data stuck yang terus-terusan dicek ulang
-      try {
-        await Preferences.set({ key: 'completed_tasks_from_widget', value: '[]' });
-      } catch (e) { console.warn("Preferences.set clear gagal:", e); }
-      try {
-        await AndroidWidgetBridge.clearPendingCompletedTasks();
-      } catch (e) { console.warn("Plugin clear gagal:", e); }
-
-      if (updatedAny) {
-        // 4. Simpan ke localStorage
-        localStorage.setItem(remindersKey, JSON.stringify(currentReminders));
-
-        // 5. Update React State
-        setReminders(currentReminders);
-
-        // 6. Rebuild widget data dan kirim langsung
-        const timetableKey = `life_timetable_${currentActiveAccountId}`;
-        const timetableStr = localStorage.getItem(timetableKey);
-        const currentTimetable = timetableStr ? JSON.parse(timetableStr) : [];
-
-        const memoriesKey = `life_memories_${currentActiveAccountId}`;
-        const memoriesStr = localStorage.getItem(memoriesKey);
-        const currentMemories = memoriesStr ? JSON.parse(memoriesStr) : [];
-        const currentLatestMood = (() => {
-          if (!currentMemories || currentMemories.length === 0) return '😊';
-          const sorted = [...currentMemories].sort((a, b) => b.createdAt - a.createdAt);
-          return sorted[0].mood || '😊';
-        })();
-
-        const daysOfWeek = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-        const today = daysOfWeek[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
-        const todaySchedules = (currentTimetable || []).filter(t => t.day === today).sort((a, b) => (a.timeStart || '').localeCompare(b.timeStart || '')).slice(0, 8);
-        const urgentTasks = currentReminders.filter(r => !r.completed).sort((a, b) => new Date(a.deadline) - new Date(b.deadline)).slice(0, 15);
-        const allCountdowns = currentReminders
-          .filter(r => !r.completed && r.deadline)
-          .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
-          .slice(0, 5);
-
-        const widgetData = {
-          updatedAt: Date.now(),
-          latestMood: currentLatestMood || '🌟',
-          schedules: todaySchedules.map(s => ({ title: s.title, time: s.timeStart })),
-          tasks: urgentTasks.map(t => ({ id: t.id, title: t.title, deadline: t.deadline })),
-          countdowns: allCountdowns.map(c => ({ id: c.id, title: c.title, date: c.deadline }))
-        };
-
-        const dataStr = JSON.stringify(widgetData);
-        await Preferences.set({ key: 'widget_data_sync', value: dataStr });
-
-        try {
-          if (window.AndroidBridge?.updateWidget) {
-            window.AndroidBridge.updateWidget(dataStr);
-          } else {
-            await AndroidWidgetBridge.updateWidget({ data: dataStr });
-          }
-        } catch (err) {
-          console.log("Widget bridge failed:", err);
-        }
-
-        showToast("Tugas diselesaikan dari widget! 👏");
-      }
-    } catch (err) {
-      console.warn("Gagal sinkronisasi tugas dari widget:", err);
-    }
-  }, [activeAccountId]);
-
-  const syncCompletedTasksFromWidgetRef = useRef(syncCompletedTasksFromWidget);
-  useEffect(() => {
-    syncCompletedTasksFromWidgetRef.current = syncCompletedTasksFromWidget;
-  }, [syncCompletedTasksFromWidget]);
-
-  useEffect(() => {
-    if (isStorageReady) {
-      syncCompletedTasksFromWidget();
-    }
-  }, [isStorageReady, syncCompletedTasksFromWidget]);
-
-  // Polling periodik: jemput data tugas selesai dari widget setiap 5 detik
-  useEffect(() => {
-    if (!window.Capacitor?.isNativePlatform() || !isStorageReady) return;
-    const intervalId = setInterval(() => {
-      if (typeof syncCompletedTasksFromWidgetRef.current === 'function') {
-        syncCompletedTasksFromWidgetRef.current();
-      }
-    }, 5000);
-    return () => clearInterval(intervalId);
-  }, [isStorageReady]);
-
-  // Paksa simpan saat aplikasi berpindah ke background/close, dan cek widget sync saat resume
-  useEffect(() => {
-    let appStateListener = null;
-    if (window.Capacitor?.isNativePlatform()) {
-      CapApp.addListener('appStateChange', ({ isActive }) => {
-        if (!isActive) {
-          console.log("App backgrounded, forcing save...");
-          saveDataRef.current();
-        } else {
-          console.log("App resumed, checking widget completed tasks...");
-          if (typeof syncCompletedTasksFromWidgetRef.current === 'function') {
-            syncCompletedTasksFromWidgetRef.current();
-          }
-        }
-      }).then(l => {
-        appStateListener = l;
-      });
-    }
-    return () => {
-      if (appStateListener) appStateListener.remove();
-    };
-  }, []); // Kosong agar hanya sekali
 
   const userAge = useMemo(() => {
     if (!localProfile?.birthDate) return null;
@@ -762,287 +323,13 @@ function App() {
     return Math.round((deadlineDate - todayDateOnly) / (1000 * 60 * 60 * 24));
   };
 
-  const scheduleBackgroundNotifs = useCallback(async () => {
-    if (!window.Capacitor || !window.Capacitor.isNativePlatform()) return;
-    try {
-      const { LocalNotifications } = await import(/* @vite-ignore */ '@capacitor/local-notifications');
-      const perm = await LocalNotifications.checkPermissions();
-      if (perm.display !== 'granted') return;
 
-      // Pastikan Channel sudah ada
-      await LocalNotifications.createChannel({
-        id: 'mystorybook_alerts',
-        name: 'Pemberitahuan Penting',
-        description: 'Notifikasi untuk jadwal, tugas, dan kapsul waktu',
-        importance: 5,
-        visibility: 1,
-        vibration: true,
-        sound: 'alarm.mp3'
-      });
 
-      // Bersihkan jadwal lama sebelum menjadwalkan ulang
-      const pending = await LocalNotifications.getPending();
-      if (pending.notifications && pending.notifications.length > 0) {
-        await LocalNotifications.cancel(pending);
-      }
 
-      const newSchedules = [];
-      let notifIdCounter = 2000;
 
-      // 1. Jadwalkan Pengingat Individu
-      (reminders || []).forEach(rem => {
-        if (!rem.completed && rem.deadline) {
-          const [h, m] = (rem.time || '09:00').split(':').map(Number);
-          const targetDate = new Date(rem.deadline);
-          targetDate.setHours(h, m, 0, 0);
 
-          if (targetDate.getTime() > Date.now()) {
-            newSchedules.push({
-              id: notifIdCounter++,
-              title: rem.isAlarm ? '⏰ ALARM: ' + rem.title : 'Pengingat: ' + rem.title,
-              body: `Waktunya mengerjakan tugas: ${rem.title}`,
-              schedule: { at: targetDate },
-              sound: rem.isAlarm ? 'alarm.mp3' : 'notification.mp3',
-              channelId: 'mystorybook_alerts',
-              importance: 5,
-              visibility: 1,
-              vibration: true,
-              fullScreenIntent: rem.isAlarm,
-              extra: { ...rem, isAlarm: rem.isAlarm }
-            });
-          }
-        }
-      });
-
-      // 2. Jadwalkan Kapsul Waktu
-      (timeCapsules || []).forEach(cap => {
-        if (!cap.notified && cap.unlockDate) {
-          const unlock = new Date(cap.unlockDate);
-          unlock.setHours(9, 0, 0, 0);
-          if (unlock.getTime() > Date.now()) {
-            newSchedules.push({
-              id: notifIdCounter++,
-              title: '⏳ Kapsul Waktu Terbuka!',
-              body: `Kapsul "${cap.title}" sudah bisa Anda baca sekarang.`,
-              schedule: { at: unlock },
-              sound: 'notification.mp3',
-              channelId: 'mystorybook_alerts',
-              importance: 4,
-              extra: cap
-            });
-          }
-        }
-      });
-
-      // 3. Daily Digest
-      const [prefHour, prefMinute] = (localProfile.notificationTime || '17:00').split(':').map(Number);
-      for (let i = 0; i <= 3; i++) {
-        const targetDate = new Date();
-        targetDate.setDate(targetDate.getDate() + i);
-        targetDate.setHours(prefHour, prefMinute, 0, 0);
-        if (targetDate.getTime() > Date.now()) {
-          newSchedules.push({
-            id: notifIdCounter++,
-            title: "My Story Book",
-            body: "Jangan lupa catat momen berhargamu hari ini! ✨",
-            schedule: { at: targetDate },
-            channelId: 'mystorybook_alerts',
-            importance: 3
-          });
-        }
-      }
-
-      if (newSchedules.length > 0) {
-        const finalSchedules = newSchedules
-          .sort((a, b) => a.schedule.at.getTime() - b.schedule.at.getTime())
-          .slice(0, 20); // Batasi 20 saja untuk stabilitas
-
-        await LocalNotifications.schedule({ notifications: finalSchedules });
-        console.log(`Berhasil menjadwalkan ${finalSchedules.length} notifikasi background.`);
-      }
-    } catch (e) {
-      console.warn("Gagal menjadwalkan notifikasi background:", e);
-    }
-  }, [timeCapsules, reminders, localProfile, activeAccountId]);
-
-  // Debounced Scheduling: Tunggu 5 detik tenang sebelum sinkronisasi notifikasi background
-  useEffect(() => {
-    if (!window.Capacitor || !window.Capacitor.isNativePlatform()) return;
-    const timer = setTimeout(() => {
-      scheduleBackgroundNotifs();
-    }, 5000);
-    return () => clearTimeout(timer);
-  }, [scheduleBackgroundNotifs]);
-
-  // === PENGINGAT MENULIS MALAM (21:00 setiap hari) ===
-  useEffect(() => {
-    if (!window.Capacitor || !window.Capacitor.isNativePlatform()) return;
-    const scheduleNightlyReminder = async () => {
-      try {
-        const NIGHTLY_ID = 9001;
-        await LocalNotifications.cancel({ notifications: [{ id: NIGHTLY_ID }] }).catch(() => {});
-        const now = new Date();
-        const target = new Date();
-        target.setHours(21, 0, 0, 0);
-        if (target <= now) target.setDate(target.getDate() + 1); // Besok jika sudah lewat
-        await LocalNotifications.schedule({
-          notifications: [{
-            id: NIGHTLY_ID,
-            title: '📖 My Story Book',
-            body: `Sudahkah kamu mencatat harimu hari ini? 🌙`,
-            schedule: { at: target, repeats: false },
-            channelId: 'mystorybook_alerts',
-          }]
-        });
-      } catch (e) { console.warn('Gagal jadwal pengingat malam:', e); }
-    };
-    scheduleNightlyReminder();
-    // Reschedule setiap hari (setiap kali app dibuka)
-  }, [activeAccountId]);
-
-  // Efek Cadangan Otomatis (Hanya sekali sehari)
-  useEffect(() => {
-    if (!activeAccountId || isOnboarding || !isStorageReady) return;
-    const checkAutoBackup = async () => {
-      const today = new Date().toDateString();
-      const lastBackup = localStorage.getItem(`last_auto_backup_${activeAccountId}`);
-      if (lastBackup !== today) {
-        try {
-          const { Preferences } = await import('@capacitor/preferences').catch(() => ({}));
-          if (!Preferences?.set) return;
-          const data = { memories, notes, bucketList, timeCapsules, reminders, timetable, anniversaryDate, localProfile };
-          await Preferences.set({ key: `auto_backup_${activeAccountId}`, value: JSON.stringify(data) });
-          localStorage.setItem(`last_auto_backup_${activeAccountId}`, today);
-          console.log("Cadangan otomatis berhasil disimpan.");
-        } catch (e) { console.warn("Gagal cadangan otomatis:", e); }
-      }
-    };
-    const timer = setTimeout(checkAutoBackup, 5000);
-    return () => clearTimeout(timer);
-  }, [activeAccountId, isOnboarding, isStorageReady, memories, notes, bucketList, timeCapsules, reminders, timetable, anniversaryDate, localProfile]);
-
-  useEffect(() => {
-    const checkNotifications = () => {
-      if (!activeAccountId) return;
-      const now = new Date();
-      const todayStr = now.toDateString();
-
-      // 0. Auto-Cleanup Tugas Selesai (> 3 Hari)
-      const threeDaysMins = 3 * 24 * 60 * 60 * 1000;
-      setReminders(prev => {
-        const toKeep = prev.filter(r => {
-          if (!r.completed || !r.completedAt) return true;
-          return (now.getTime() - r.completedAt) < threeDaysMins;
-        });
-        if (toKeep.length === prev.length) return prev;
-        return toKeep;
-      });
-
-      // 1. Cek Daily Digest (Hanya sekali sehari pada jam yang ditentukan)
-      const dailyKey = `daily_digest_${activeAccountId}_${todayStr}`;
-      const hasDigestSent = localStorage.getItem(dailyKey);
-      const [prefHour, prefMinute] = (localProfile.notificationTime || '17:00').split(':').map(Number);
-      const isDigestTime = now.getHours() > prefHour || (now.getHours() === prefHour && now.getMinutes() >= prefMinute);
-
-      const newNotifs = [];
-
-      if (isDigestTime && !hasDigestSent) {
-        localStorage.setItem(dailyKey, 'true');
-        if (isBirthdayToday && userAge !== null && userAge > 0) {
-          newNotifs.push({ id: 'birthday_notif', type: 'birthday', title: `Selamat Ulang Tahun ke-${userAge}! 🎉`, message: `Selamat ulang tahun yang ke-${userAge}, ${localProfile.name}! Semoga harimu penuh kebahagiaan.`, icon: '🎂' });
-        }
-      }
-
-      // 2. Cek Event (Selalu dicek setiap menit: Kapsul & Deadline)
-      (timeCapsules || []).forEach(cap => {
-        const unlockKey = `cap_unlocked_${cap.id}`;
-        if (now >= new Date(cap.unlockDate) && !localStorage.getItem(unlockKey)) {
-          newNotifs.push({ id: cap.id, type: 'capsule', title: 'Kapsul Waktu Terbuka!', message: `Kapsul "${cap.title}" sudah bisa dibaca sekarang.`, data: cap, icon: '⏳' });
-          localStorage.setItem(unlockKey, 'true');
-        }
-      });
-
-      (reminders || []).forEach(rem => {
-        if (!rem.completed) {
-          const daysLeft = getDaysLeft(rem.deadline);
-
-          if (daysLeft <= 7) {
-            const [remHour, remMinute] = (rem.time || '09:00').split(':').map(Number);
-            const isTimePassed = now.getHours() > remHour || (now.getHours() === remHour && now.getMinutes() >= remMinute);
-            const isTodayNotifKey = `rem_daily_notif_${rem.id}_${todayStr}`;
-
-            if (isTimePassed && !localStorage.getItem(isTodayNotifKey)) {
-              if (daysLeft >= 0) {
-                newNotifs.push({
-                  id: `${rem.id}_${todayStr}`,
-                  type: 'reminder',
-                  title: rem.isAlarm ? '⏰ ALARM TUGAS!' : 'Pengingat Tugas',
-                  message: `Tugas "${rem.title}" ${daysLeft === 0 ? 'jatuh tempo HARI INI!' : `tersisa ${daysLeft} hari lagi.`}`,
-                  data: rem,
-                  icon: rem.isAlarm ? '🚨' : '⏰',
-                  isAlarm: rem.isAlarm
-                });
-                if (rem.isAlarm) setActiveAlarm(rem);
-              } else if (daysLeft < 0) {
-                newNotifs.push({
-                  id: `${rem.id}_${todayStr}`,
-                  type: 'reminder',
-                  title: rem.isAlarm ? '🚨 TENGGAT TERLEWAT!' : 'Tenggat Terlewat!',
-                  message: `Tugas "${rem.title}" sudah melewati batas waktu.`,
-                  data: rem,
-                  icon: '🚨',
-                  isAlarm: rem.isAlarm
-                });
-              }
-              localStorage.setItem(isTodayNotifKey, 'true');
-            }
-          }
-        }
-      });
-
-      if (newNotifs.length > 0) {
-        setActiveNotifications(prev => {
-          const filtered = newNotifs.filter(n => !prev.some(p => p.id === n.id));
-          if (filtered.length > 0) {
-            if (filtered.some(n => n.isAlarm)) playSound('alarm', isSoundOn);
-            else playSound('notification', isSoundOn);
-
-            // Tambahkan ke riwayat
-            const historyItems = filtered.map(n => ({ ...n, timestamp: Date.now(), read: false }));
-            setNotificationHistory(prevH => [...historyItems, ...prevH]);
-
-            filtered.forEach(async (notif) => {
-              if (window.Capacitor && window.Capacitor.isNativePlatform()) {
-                try {
-                  const { LocalNotifications } = await import(/* @vite-ignore */ '@capacitor/local-notifications');
-                  await LocalNotifications.schedule({
-                    notifications: [{
-                      title: notif.title,
-                      body: notif.message,
-                      id: Math.floor(Math.random() * 100000),
-                      schedule: { at: new Date(Date.now() + 500) },
-                      sound: notif.isAlarm ? 'alarm.mp3' : 'notification.mp3',
-                      extra: { ...notif.data, isAlarm: notif.isAlarm },
-                      channelId: 'mystorybook_alerts',
-                      importance: 5,
-                      fullScreenIntent: notif.isAlarm,
-                      actionTypeId: 'OPEN_ALARM'
-                    }]
-                  });
-                } catch (e) { console.log("Native notif error", e); }
-              } else if ("Notification" in window && Notification.permission === "granted") {
-                new Notification(notif.title, { body: notif.message, icon: '/favicon.ico' });
-              }
-            });
-          }
-          return [...filtered, ...prev];
-        });
-      }
-    };
-    checkNotifications();
-    const intervalId = setInterval(checkNotifications, 30000); // Cek setiap 30 detik agar lebih responsif
-    return () => clearInterval(intervalId);
-  }, [timeCapsules, reminders, isBirthdayToday, userAge, activeAccountId, localProfile, isSoundOn]);
+  const { notificationHistory, setNotificationHistory, activeNotifications, setActiveNotifications, activeAlarm, setActiveAlarm, isInboxOpen, setIsInboxOpen, permStatus, showPermissionGuide, setShowPermissionGuide, setDontShowPermissionGuide, isStorageReady, scheduleBackgroundNotifs, requestNotificationPermission, checkAdvancedPermissions, handleRequestOverlay, handleRequestExactAlarm, handleRequestNotif } = useNotifications({ activeAccountId, isOnboarding, isSoundOn, reminders, setReminders, timeCapsules, localProfile, isBirthdayToday, userAge, getDaysLeft });
+  const { syncWidgetDataImmediately } = useWidgetSync({ memories, notes, bucketList, timeCapsules, reminders, timetable, anniversaryDate, accounts, activeAccountId, isOnboarding, isStorageReady, localProfile, setReminders, setWritingStreak, showToast });
 
 
   const handleNavClick = (id) => {
@@ -1072,6 +359,8 @@ function App() {
   }, [activeMoodKey, localProfile.name]);
 
   const { entryType, setEntryType, isSubmitting, setIsSubmitting, memoryTitle, setMemoryTitle, memoryDate, setMemoryDate, memoryMedia, setMemoryMedia, memoryMood, setMemoryMood, memoryCategory, setMemoryCategory, memoryContent, setMemoryContent, isFavorite, setIsFavorite, fileInputRef, profileInputRef, modalRef, noteTitle, setNoteTitle, noteContent, setNoteContent, noteColor, setNoteColor, noteMood, setNoteMood, noteMode, setNoteMode, drawColor, setDrawColor, isDrawing, setIsDrawing, drawHistory, setDrawHistory, canvasRef, bucketTitle, setBucketTitle, capsuleTitle, setCapsuleTitle, capsuleContent, setCapsuleContent, capsuleUnlockDate, setCapsuleUnlockDate, reminderTitle, setReminderTitle, reminderContent, setReminderContent, reminderDeadline, setReminderDeadline, reminderTime, setReminderTime, isAlarm, setIsAlarm, scheduleTitle, setScheduleTitle, scheduleDay, setScheduleDay, scheduleStart, setScheduleStart, scheduleEnd, setScheduleEnd, scheduleLocation, setScheduleLocation, resetForm } = useEntryForm({ setIsEditMode, setEditingId });
+  const { cropModal, setCropModal, cropScale, setCropScale, cropPos, setCropPos, isDraggingCrop, setIsDraggingCrop, dragStart, setDragStart, cropAspect, setCropAspect, handleCropImage } = useCrop({ setMemoryMedia, isSoundOn });
+  const { handleDrawStart, handleDrawMove, handleDrawEnd, handleUndo, clearCanvas } = useDraw({ canvasRef, drawColor, isDrawing, setIsDrawing, drawHistory, setDrawHistory, isSoundOn, isModalOpen, entryType, noteMode });
   const [activeTimetableDay, setActiveTimetableDay] = useState('Senin');
   const [agendaSubTab, setAgendaSubTab] = useState('tasks');
   // State countdown lama sudah dihapus
@@ -1122,73 +411,8 @@ function App() {
   const pastelColors = [{ bg: 'bg-indigo-50', border: 'border-indigo-200' }, { bg: 'bg-rose-50', border: 'border-rose-200' }, { bg: 'bg-amber-50', border: 'border-amber-200' }, { bg: 'bg-teal-50', border: 'border-teal-200' }, { bg: 'bg-slate-100', border: 'border-slate-300' }, { bg: 'bg-purple-50', border: 'border-purple-200' }];
   const brushColors = ['#1e293b', '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
 
-  useEffect(() => {
-    if (isModalOpen && entryType === 'note' && noteMode === 'draw' && canvasRef.current) {
-      const canvas = canvasRef.current;
-      const rect = canvas.parentElement.getBoundingClientRect();
-      canvas.width = rect.width;
-      canvas.height = 300;
-      const ctx = canvas.getContext('2d');
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 3;
-      setDrawHistory([]);
-    }
-  }, [isModalOpen, entryType, noteMode]);
 
-  const getCoordinates = (e) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    if (e.touches && e.touches.length > 0) return { x: e.touches[0].clientX - rect.left, y: e.touches[0].clientY - rect.top };
-    return { x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY };
-  };
 
-  const handleDrawStart = (e) => { if (e.type === 'touchstart') e.preventDefault(); const coords = getCoordinates(e); if (!coords) return; const ctx = canvasRef.current.getContext('2d'); ctx.beginPath(); ctx.moveTo(coords.x, coords.y); setIsDrawing(true); };
-  const handleDrawMove = (e) => { if (!isDrawing) return; if (e.type === 'touchmove') e.preventDefault(); const coords = getCoordinates(e); if (!coords) return; const ctx = canvasRef.current.getContext('2d'); ctx.strokeStyle = drawColor; ctx.lineWidth = 4; ctx.lineTo(coords.x, coords.y); ctx.stroke(); };
-  const handleDrawEnd = () => { if (!isDrawing) return; const canvas = canvasRef.current; const ctx = canvas.getContext('2d'); ctx.closePath(); setIsDrawing(false); setDrawHistory(prev => [...prev, canvas.toDataURL()]); };
-  const handleUndo = () => { if (drawHistory.length === 0) return; playSound('click', isSoundOn); setDrawHistory(prev => { const newHistory = [...prev]; newHistory.pop(); const canvas = canvasRef.current; const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height); if (newHistory.length > 0) { const img = new Image(); img.src = newHistory[newHistory.length - 1]; img.onload = () => ctx.drawImage(img, 0, 0); } return newHistory; }); };
-  const clearCanvas = () => { playSound('click', isSoundOn); const canvas = canvasRef.current; const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height); setDrawHistory([]); };
-
-  const handleCropImage = () => {
-    if (!cropModal.src) return;
-    playSound('click', isSoundOn);
-    const img = new Image();
-    img.src = cropModal.src;
-    img.onload = () => {
-      // Tentukan rasio output berdasarkan pilihan
-      let outW = 1000, outH = 1000;
-      if (cropAspect === '4:3')  { outW = 1000; outH = 750; }
-      else if (cropAspect === '16:9') { outW = 1000; outH = 563; }
-      else if (cropAspect === '3:4') { outW = 750; outH = 1000; }
-      else if (cropAspect === '9:16') { outW = 563; outH = 1000; }
-      else if (cropAspect === 'bebas') { outW = 1000; outH = 1000; } // bebas tetap kotak preview
-
-      const canvas = document.createElement('canvas');
-      canvas.width = outW; canvas.height = outH;
-      const ctx = canvas.getContext('2d');
-
-      const containerW = 300, containerH = outH / outW * 300;
-      const imgRatio = img.width / img.height;
-      let drawW = containerW, drawH = containerW;
-      if (imgRatio > 1) drawW = containerW * imgRatio; else drawH = containerW / imgRatio;
-
-      const scaleX = outW / containerW;
-      const scaleY = outH / containerH;
-
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, outW, outH);
-      ctx.translate(outW / 2, outH / 2);
-      ctx.scale(cropScale, cropScale);
-      ctx.translate(cropPos.x * scaleX, cropPos.y * scaleY);
-      ctx.drawImage(img, -(drawW * scaleX) / 2, -(drawH * scaleY) / 2, drawW * scaleX, drawH * scaleY);
-
-      const finalBase64 = canvas.toDataURL('image/jpeg', 0.85);
-      setMemoryMedia(prev => [...prev, { type: 'image', src: finalBase64, thumbnail: finalBase64 }]);
-      setCropModal({ isOpen: false, file: null, src: null });
-      setCropScale(1); setCropPos({ x: 0, y: 0 }); setCropAspect('1:1');
-    };
-  };
 
   const handleMediaChange = async (e) => {
     const files = Array.from(e.target.files);
