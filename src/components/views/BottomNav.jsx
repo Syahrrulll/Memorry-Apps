@@ -76,7 +76,7 @@ export default function BottomNav({ p }) {
                   playSound('open', isSoundOn);
                 }
               }}
-              className={`absolute bottom-3 sm:bottom-4 z-[60] pointer-events-auto shrink-0 ${theme.accent} ${theme.btnHover} text-white p-3 sm:p-4 rounded-full shadow-lg transition-all duration-500 hover:scale-110 active:scale-95 border-4 border-white group shadow-indigo-200`}
+              className={`absolute bottom-3 sm:bottom-4 z-[60] pointer-events-auto shrink-0 ${theme.accent} ${theme.btnHover} text-white p-3 sm:p-4 rounded-full shadow-lg transition-all duration-500 hover:scale-110 active:scale-95 border-4 border-white dark:border-slate-600/50 group shadow-indigo-200`}
             >
               <div className="relative w-5 h-5 sm:w-[26px] sm:h-[26px]">
                 <AnimatePresence mode="wait">

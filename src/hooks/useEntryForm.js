@@ -25,7 +25,7 @@ export function useEntryForm({ setIsEditMode, setEditingId }) {
 
   const [noteTitle, setNoteTitle] = useState('');
   const [noteContent, setNoteContent] = useState('');
-  const [noteColor, setNoteColor] = useState('bg-slate-50');
+  const [noteColor, setNoteColor] = useState('bg-slate-50 dark:bg-slate-800');
   const [noteMood, setNoteMood] = useState('📝');
   const [noteMode, setNoteMode] = useState('text');
   const [drawColor, setDrawColor] = useState('#1e293b');
@@ -51,7 +51,7 @@ export function useEntryForm({ setIsEditMode, setEditingId }) {
 
   const resetForm = () => {
     setMemoryTitle(''); setMemoryDate(getTodayDate()); setMemoryMedia([]); setMemoryMood('😊'); setMemoryCategory('Momen Biasa'); setMemoryContent(''); setIsFavorite(false);
-    setNoteTitle(''); setNoteContent(''); setNoteColor('bg-slate-50'); setNoteMood('📝'); setNoteMode('text');
+    setNoteTitle(''); setNoteContent(''); setNoteColor('bg-slate-50 dark:bg-slate-800'); setNoteMood('📝'); setNoteMode('text');
     setBucketTitle(''); setCapsuleTitle(''); setCapsuleContent(''); setCapsuleUnlockDate(getTomorrowDate());
     setReminderTitle(''); setReminderContent(''); setReminderDeadline(getTomorrowDate());
     setScheduleTitle(''); setScheduleLocation(''); setScheduleStart('08:00'); setScheduleEnd('10:00');

@@ -10,7 +10,7 @@ export default class ErrorBoundary extends React.Component {
         <div className="max-w-md space-y-4">
           <div className="text-4xl mb-4">⚠️</div>
           <h1 className="text-2xl font-bold font-serif">Aplikasi Terhenti Sejenak</h1>
-          <p className="text-slate-400 text-sm">Terjadi kesalahan teknis yang tidak terduga. Jangan khawatir, data Anda tetap aman.</p>
+          <p className="text-slate-400 dark:text-slate-400 text-sm">Terjadi kesalahan teknis yang tidak terduga. Jangan khawatir, data Anda tetap aman.</p>
           <button onClick={() => window.location.reload()} className="px-6 py-3 bg-indigo-500 hover:bg-indigo-600 rounded-2xl font-bold uppercase text-xs tracking-widest transition-all">Muat Ulang Aplikasi</button>
         </div>
       </div>

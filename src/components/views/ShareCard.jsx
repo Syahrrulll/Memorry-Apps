@@ -14,7 +14,7 @@ export default function ShareCard({ p }) {
                 {/* Background Mesh Gradients */}
                 <div className={`absolute top-[-10%] left-[-10%] w-[80%] h-[80%] rounded-full blur-[150px] opacity-30 ${theme.orb1 || 'bg-indigo-500'}`}></div>
                 <div className={`absolute bottom-[-10%] right-[-10%] w-[70%] h-[70%] rounded-full blur-[130px] opacity-20 ${theme.orb2 || 'bg-rose-400'}`}></div>
-                <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[40%] h-[80%] blur-[120px] opacity-10 ${theme.accent || 'bg-white'}`}></div>
+                <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[40%] h-[80%] blur-[120px] opacity-10 ${theme.accent || 'bg-white dark:bg-slate-800'}`}></div>
                 <div className={`absolute inset-0 ${isDarkMode ? 'opacity-[0.03]' : 'opacity-10'}`} style={{ backgroundImage: 'radial-gradient(#94a3b8 1.5px, transparent 1.5px)', backgroundSize: '48px 48px' }}></div>
                 
                 {/* Partikel Mood dalam Kartu */}
@@ -28,7 +28,7 @@ export default function ShareCard({ p }) {
                         <div className={`w-full h-full rounded-[3.5rem] overflow-hidden shadow-[0_40px_100px_-20px_rgba(0,0,0,0.6)] border-[12px] ${isDarkMode ? 'border-slate-800/80' : 'border-white'} relative z-10`}>
                           <img 
                             src={selectedItem.media?.[0]?.src || selectedItem.image || selectedItem.drawImage} 
-                            className={`w-full h-full ${selectedItem.drawImage ? 'object-contain p-12 bg-white' : 'object-cover'}`} 
+                            className={`w-full h-full ${selectedItem.drawImage ? 'object-contain p-12 bg-white dark:bg-slate-800' : 'object-cover'}`} 
                             alt="ShareContent" 
                           />
                         </div>
@@ -68,7 +68,7 @@ export default function ShareCard({ p }) {
                             <div className={`w-14 h-14 ${isDarkMode ? 'bg-indigo-500' : 'bg-slate-900'} rounded-[1.2rem] flex items-center justify-center text-white font-black text-2xl shadow-xl`}>JL</div>
                             <div>
                               <p className={`font-black ${isDarkMode ? 'text-white' : 'text-slate-800'} text-xl leading-none tracking-tight`}>My Story Book</p>
-                              <p className="text-[10px] text-slate-500 font-black uppercase tracking-[0.2em] mt-1.5">Arsip Kenangan</p>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-black uppercase tracking-[0.2em] mt-1.5">Arsip Kenangan</p>
                             </div>
                           </div>
                         </div>
@@ -98,7 +98,7 @@ export default function ShareCard({ p }) {
                           <div className={`w-20 h-20 ${isDarkMode ? 'bg-indigo-500' : 'bg-slate-900'} rounded-[1.5rem] flex items-center justify-center text-white font-black text-4xl shadow-2xl`}>JL</div>
                           <div className="text-left">
                             <p className={`font-black ${isDarkMode ? 'text-white' : 'text-slate-800'} text-3xl leading-none`}>My Story Book</p>
-                            <p className="text-sm text-slate-500 font-black uppercase tracking-widest mt-2">Personal Journey Archive</p>
+                            <p className="text-sm text-slate-500 dark:text-slate-400 font-black uppercase tracking-widest mt-2">Personal Journey Archive</p>
                           </div>
                         </div>
                       </div>

@@ -437,7 +437,7 @@ function App() {
     touchStartY.current = null;
   }, [activeTab, isModalOpen, isDetailOpen, isSettingsOpen, isInboxOpen, isOnboarding, isLocked, isSoundOn]);
 
-  const pastelColors = [{ bg: 'bg-indigo-50', border: 'border-indigo-200' }, { bg: 'bg-rose-50', border: 'border-rose-200' }, { bg: 'bg-amber-50', border: 'border-amber-200' }, { bg: 'bg-teal-50', border: 'border-teal-200' }, { bg: 'bg-slate-100', border: 'border-slate-300' }, { bg: 'bg-purple-50', border: 'border-purple-200' }];
+  const pastelColors = [{ bg: 'bg-indigo-50 dark:bg-indigo-900/30', border: 'border-indigo-200' }, { bg: 'bg-rose-50 dark:bg-rose-900/25', border: 'border-rose-200' }, { bg: 'bg-amber-50 dark:bg-amber-900/25', border: 'border-amber-200' }, { bg: 'bg-teal-50 dark:bg-teal-900/25', border: 'border-teal-200' }, { bg: 'bg-slate-100 dark:bg-slate-700', border: 'border-slate-300 dark:border-slate-600' }, { bg: 'bg-purple-50 dark:bg-purple-900/25', border: 'border-purple-200' }];
   const brushColors = ['#1e293b', '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
 
 

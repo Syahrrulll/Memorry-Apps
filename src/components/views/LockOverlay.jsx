@@ -26,12 +26,12 @@ export default function LockOverlay({ p }) {
                 animate={{ scale: 1, opacity: 1 }}
                 className="relative z-10 flex flex-col items-center w-full max-w-xs"
               >
-                <div className="w-20 h-20 bg-white/10 backdrop-blur-xl rounded-[2.5rem] flex items-center justify-center mb-8 border border-white/20 shadow-2xl">
+                <div className="w-20 h-20 bg-white/10 dark:bg-slate-800 backdrop-blur-xl rounded-[2.5rem] flex items-center justify-center mb-8 border border-white/20 dark:border-slate-600/50 shadow-2xl">
                   <Lock size={32} className="text-white animate-pulse" />
                 </div>
 
                 <h2 className="text-2xl font-black text-white uppercase tracking-widest mb-2">Terproteksi</h2>
-                <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-10">Masukkan PIN Keamanan</p>
+                <p className="text-slate-400 dark:text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-10">Masukkan PIN Keamanan</p>
 
                 <div className="flex gap-4 mb-12">
                   {[0, 1, 2, 3].map((i) => (
@@ -39,7 +39,7 @@ export default function LockOverlay({ p }) {
                       key={i}
                       animate={pinError ? { x: [0, -10, 10, -10, 10, 0] } : {}}
                       transition={{ duration: 0.4 }}
-                      className={`w-4 h-4 rounded-full border-2 transition-all duration-300 ${pinInput.length > i ? 'bg-white border-white scale-125 shadow-[0_0_15px_rgba(255,255,255,0.5)]' : 'border-white/20'}`}
+                      className={`w-4 h-4 rounded-full border-2 transition-all duration-300 ${pinInput.length > i ? 'bg-white dark:bg-slate-800 border-white dark:border-slate-600/50 scale-125 shadow-[0_0_15px_rgba(255,255,255,0.5)]' : 'border-white/20 dark:border-slate-600/50'}`}
                     />
                   ))}
                 </div>
@@ -56,7 +56,7 @@ export default function LockOverlay({ p }) {
                           if (newVal.length === 4) handleUnlock(newVal);
                         }
                       }}
-                      className="w-16 h-16 rounded-full bg-white/5 hover:bg-white/10 active:scale-90 transition-all flex items-center justify-center text-xl font-black text-white border border-white/5"
+                      className="w-16 h-16 rounded-full bg-white/5 dark:bg-slate-800 hover:bg-white/10 active:scale-90 transition-all flex items-center justify-center text-xl font-black text-white border border-white/5 dark:border-slate-600/50"
                     >
                       {num}
                     </button>
@@ -71,7 +71,7 @@ export default function LockOverlay({ p }) {
                         if (newVal.length === 4) handleUnlock(newVal);
                       }
                     }}
-                    className="w-16 h-16 rounded-full bg-white/5 hover:bg-white/10 active:scale-90 transition-all flex items-center justify-center text-xl font-black text-white border border-white/5"
+                    className="w-16 h-16 rounded-full bg-white/5 dark:bg-slate-800 hover:bg-white/10 active:scale-90 transition-all flex items-center justify-center text-xl font-black text-white border border-white/5 dark:border-slate-600/50"
                   >
                     0
                   </button>

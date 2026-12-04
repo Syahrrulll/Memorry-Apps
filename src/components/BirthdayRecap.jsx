@@ -25,7 +25,7 @@ export default function BirthdayRecap({ isOpen, memories, notes, profileName, re
                 initial={{ opacity: 0, scale: 0.5, rotate: 0 }}
                 animate={{ opacity: 1, scale: 1, rotate: (i === 0 ? -15 : i === 1 ? 15 : i === 2 ? -5 : 10) }}
                 transition={{ delay: i * 0.3, type: 'spring' }}
-                className="absolute w-36 h-36 sm:w-44 sm:h-44 rounded-2xl overflow-hidden border-4 border-white shadow-2xl"
+                className="absolute w-36 h-36 sm:w-44 sm:h-44 rounded-2xl overflow-hidden border-4 border-white dark:border-slate-600/50 shadow-2xl"
                 style={{ left: i === 0 ? '5%' : i === 1 ? '55%' : i === 2 ? '25%' : '40%', top: i === 0 ? '5%' : i === 1 ? '20%' : i === 2 ? '40%' : '10%', zIndex: i }}
               >
                 <img src={m.image || m.media?.[0]?.src} alt="kenangan" className="w-full h-full object-cover" />
@@ -68,9 +68,9 @@ export default function BirthdayRecap({ isOpen, memories, notes, profileName, re
           animate={{ opacity: 1, scale: 1, x: 0 }}
           exit={{ opacity: 0, scale: 0.9, x: -50 }}
           transition={{ type: "spring", stiffness: 200, damping: 20 }}
-          className="bg-white/10 backdrop-blur-2xl border border-white/20 rounded-[3.5rem] p-8 sm:p-14 w-full max-w-lg text-center shadow-[0_0_80px_rgba(251,191,36,0.2)] relative overflow-hidden flex flex-col items-center z-10"
+          className="bg-white/10 dark:bg-slate-800 backdrop-blur-2xl border border-white/20 dark:border-slate-600/50 rounded-[3.5rem] p-8 sm:p-14 w-full max-w-lg text-center shadow-[0_0_80px_rgba(251,191,36,0.2)] relative overflow-hidden flex flex-col items-center z-10"
         >
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-white/10 flex">
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-white/10 dark:bg-slate-800 flex">
             {slides.map((_, i) => (
               <div key={i} className="h-full flex-1 border-r border-slate-900/50">
                 <div className={`h-full bg-gradient-to-r from-amber-400 to-yellow-600 transition-all duration-500 ${i <= recapSlide ? 'w-full' : 'w-0'}`}></div>
@@ -86,7 +86,7 @@ export default function BirthdayRecap({ isOpen, memories, notes, profileName, re
 
           <div className="mt-10 flex items-center gap-4 w-full relative z-10">
             {recapSlide > 0 && (
-              <button onClick={() => { setRecapSlide(prev => prev - 1); playSound('click', isSoundOn); }} className="p-4 rounded-2xl bg-white/10 text-white hover:bg-white/20 transition-all border border-white/20 backdrop-blur-md">
+              <button onClick={() => { setRecapSlide(prev => prev - 1); playSound('click', isSoundOn); }} className="p-4 rounded-2xl bg-white/10 dark:bg-slate-800 text-white hover:bg-white/20 transition-all border border-white/20 dark:border-slate-600/50 backdrop-blur-md">
                 <ChevronLeft size={24} />
               </button>
             )}

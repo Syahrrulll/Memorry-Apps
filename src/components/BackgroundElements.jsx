@@ -68,7 +68,7 @@ const BackgroundElements = React.memo(({ moodColors, perfMode }) => {
       {/* Rising Particles */}
       {particlesMemo.map((p) => (
         <div key={p.id} className="particle opacity-20" style={{ left: p.left, animationDuration: p.duration, animationDelay: p.delay }}>
-          <div className="rounded-full bg-white blur-[1px]" style={{ width: p.size * 1.5, height: p.size * 1.5 }} />
+          <div className="rounded-full bg-white dark:bg-slate-800 blur-[1px]" style={{ width: p.size * 1.5, height: p.size * 1.5 }} />
         </div>
       ))}
 

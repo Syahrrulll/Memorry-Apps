@@ -4,8 +4,14 @@
    setiap render dan bisa di-cache browser. Font Caveat & JetBrains Mono
    kini dimuat lewat <link> di index.html (URL & bobot yang sama).
    Catatan: override .dark-app memakai !important karena menimpa
-   class Tailwind tanpa varian dark:. Migrasi bertahap ke varian dark:
-   adalah pekerjaan lanjutan — jangan hapus blok ini sebelum itu. */
+   class Tailwind tanpa varian dark:.
+   Fase 3: `!important` dicabut (48 kemunculan) — rule-rule ini unlayered
+   di CSS hasil build sedangkan utility Tailwind ber-layer, jadi spesifisitas
+   `.dark-app .x` (0,2,0) sudah cukup mengalahkan utility (0,1,0) tanpa
+   `!important`. Varian `dark:` ditambahkan ke class-class polos di JSX
+   (lihat index.css @custom-variant dark); blok override ini dipertahankan
+   sebagai fallback untuk class ber-prefix (hover:/sm:/...), warna catatan
+   dari data tersimpan, serta shadow/input/scrollbar. */
 
   * { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; } 
   body { user-select: none; -webkit-user-select: none; background: #f8fafc; transition: background 0.4s ease; } 
@@ -49,46 +55,46 @@
   input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: #e2e8f0; border-radius: 2px; }
 
   /* === DARK MODE OVERRIDES — Comprehensive === */
-  .dark-app [class*="bg-white"] { background-color: #1e293b !important; }
-  .dark-app .bg-slate-50, .dark-app [class*="bg-slate-50"] { background-color: #1e293b !important; }
-  .dark-app [class*="bg-slate-100"] { background-color: #334155 !important; }
-  .dark-app [class*="bg-slate-200"] { background-color: #3a4a5c !important; }
-  .dark-app .bg-slate-800 { background-color: #0f172a !important; }
-  .dark-app [class*="bg-slate-300"] { background-color: #475569 !important; }
-  .dark-app .text-slate-900 { color: #f1f5f9 !important; }
-  .dark-app .text-slate-800 { color: #e2e8f0 !important; }
-  .dark-app .text-slate-700 { color: #cbd5e1 !important; }
-  .dark-app .text-slate-600 { color: #94a3b8 !important; }
-  .dark-app .text-slate-500 { color: #94a3b8 !important; }
-  .dark-app .text-slate-400 { color: #94a3b8 !important; }
-  .dark-app [class*="border-slate-1"], .dark-app [class*="border-slate-2"], .dark-app [class*="border-slate-3"] { border-color: #475569 !important; }
-  .dark-app [class*="border-white"] { border-color: rgba(71,85,105,0.5) !important; }
-  .dark-app [class*="border-indigo-4"] { border-color: #6366f1 !important; }
-  .dark-app input, .dark-app textarea, .dark-app select { background-color: #1e293b !important; color: #e2e8f0 !important; border-color: #475569 !important; }
-  .dark-app input:focus, .dark-app textarea:focus { border-color: #818cf8 !important; background-color: #0f172a !important; }
-  .dark-app input::placeholder, .dark-app textarea::placeholder { color: #64748b !important; }
-  .dark-app .shadow-sm { box-shadow: 0 1px 3px rgba(0,0,0,0.4) !important; }
-  .dark-app .shadow-md { box-shadow: 0 4px 6px -1px rgba(0,0,0,0.4) !important; }
-  .dark-app .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0,0,0,0.4) !important; }
-  .dark-app .shadow-xl { box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5) !important; }
-  .dark-app .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0,0,0,0.6) !important; }
-  .dark-app .shadow-inner { box-shadow: inset 0 2px 4px rgba(0,0,0,0.3) !important; }
-  .dark-app .note-card-shadow { box-shadow: 0 10px 40px -10px rgba(0,0,0,0.4) !important; }
-  .dark-app input[type=range]::-webkit-slider-runnable-track { background: #475569 !important; }
-  .dark-app .bg-indigo-50, .dark-app .bg-indigo-100, .dark-app [class*="bg-indigo-50"] { background-color: rgba(49,46,129,0.3) !important; }
-  .dark-app .bg-amber-50, .dark-app .bg-amber-100 { background-color: rgba(120,53,15,0.25) !important; }
-  .dark-app .bg-rose-50 { background-color: rgba(136,19,55,0.25) !important; }
-  .dark-app .bg-purple-50, .dark-app .bg-purple-100 { background-color: rgba(88,28,135,0.25) !important; }
-  .dark-app .bg-green-50 { background-color: rgba(20,83,45,0.25) !important; }
-  .dark-app .bg-blue-50 { background-color: rgba(30,58,138,0.25) !important; }
-  .dark-app .bg-red-50 { background-color: rgba(127,29,29,0.25) !important; }
-  .dark-app .bg-teal-50 { background-color: rgba(19,78,74,0.25) !important; }
-  .dark-app .bg-cyan-50 { background-color: rgba(22,78,99,0.25) !important; }
-  .dark-app .bg-fuchsia-50 { background-color: rgba(112,26,117,0.25) !important; }
-  .dark-app .bg-yellow-50 { background-color: rgba(113,63,18,0.25) !important; }
-  .dark-app .bg-emerald-50 { background-color: rgba(6,78,59,0.25) !important; }
-  .dark-app ::-webkit-scrollbar-track { background: #1e293b !important; }
-  .dark-app ::-webkit-scrollbar-thumb { background: #475569 !important; }
+  .dark-app [class*="bg-white"] { background-color: #1e293b; }
+  .dark-app .bg-slate-50, .dark-app [class*="bg-slate-50"] { background-color: #1e293b; }
+  .dark-app [class*="bg-slate-100"] { background-color: #334155; }
+  .dark-app [class*="bg-slate-200"] { background-color: #3a4a5c; }
+  .dark-app .bg-slate-800 { background-color: #0f172a; }
+  .dark-app [class*="bg-slate-300"] { background-color: #475569; }
+  .dark-app .text-slate-900 { color: #f1f5f9; }
+  .dark-app .text-slate-800 { color: #e2e8f0; }
+  .dark-app .text-slate-700 { color: #cbd5e1; }
+  .dark-app .text-slate-600 { color: #94a3b8; }
+  .dark-app .text-slate-500 { color: #94a3b8; }
+  .dark-app .text-slate-400 { color: #94a3b8; }
+  .dark-app [class*="border-slate-1"], .dark-app [class*="border-slate-2"], .dark-app [class*="border-slate-3"] { border-color: #475569; }
+  .dark-app [class*="border-white"] { border-color: rgba(71,85,105,0.5); }
+  .dark-app [class*="border-indigo-4"] { border-color: #6366f1; }
+  .dark-app input, .dark-app textarea, .dark-app select { background-color: #1e293b; color: #e2e8f0; border-color: #475569; }
+  .dark-app input:focus, .dark-app textarea:focus { border-color: #818cf8; background-color: #0f172a; }
+  .dark-app input::placeholder, .dark-app textarea::placeholder { color: #64748b; }
+  .dark-app .shadow-sm { box-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+  .dark-app .shadow-md { box-shadow: 0 4px 6px -1px rgba(0,0,0,0.4); }
+  .dark-app .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0,0,0,0.4); }
+  .dark-app .shadow-xl { box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); }
+  .dark-app .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0,0,0,0.6); }
+  .dark-app .shadow-inner { box-shadow: inset 0 2px 4px rgba(0,0,0,0.3); }
+  .dark-app .note-card-shadow { box-shadow: 0 10px 40px -10px rgba(0,0,0,0.4); }
+  .dark-app input[type=range]::-webkit-slider-runnable-track { background: #475569; }
+  .dark-app .bg-indigo-50, .dark-app .bg-indigo-100, .dark-app [class*="bg-indigo-50"] { background-color: rgba(49,46,129,0.3); }
+  .dark-app .bg-amber-50, .dark-app .bg-amber-100 { background-color: rgba(120,53,15,0.25); }
+  .dark-app .bg-rose-50 { background-color: rgba(136,19,55,0.25); }
+  .dark-app .bg-purple-50, .dark-app .bg-purple-100 { background-color: rgba(88,28,135,0.25); }
+  .dark-app .bg-green-50 { background-color: rgba(20,83,45,0.25); }
+  .dark-app .bg-blue-50 { background-color: rgba(30,58,138,0.25); }
+  .dark-app .bg-red-50 { background-color: rgba(127,29,29,0.25); }
+  .dark-app .bg-teal-50 { background-color: rgba(19,78,74,0.25); }
+  .dark-app .bg-cyan-50 { background-color: rgba(22,78,99,0.25); }
+  .dark-app .bg-fuchsia-50 { background-color: rgba(112,26,117,0.25); }
+  .dark-app .bg-yellow-50 { background-color: rgba(113,63,18,0.25); }
+  .dark-app .bg-emerald-50 { background-color: rgba(6,78,59,0.25); }
+  .dark-app ::-webkit-scrollbar-track { background: #1e293b; }
+  .dark-app ::-webkit-scrollbar-thumb { background: #475569; }
 
   /* === LOW PERF OVERRIDES === */
   .low-perf * {

@@ -22,7 +22,7 @@ export default function AlarmModal({ p }) {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => { setActiveAlarm(null); playSound('click', isSoundOn); }}
-                className="w-full max-w-xs py-5 bg-white text-red-600 rounded-full font-black text-lg uppercase tracking-widest shadow-[0_10px_30px_rgba(255,255,255,0.2)]"
+                className="w-full max-w-xs py-5 bg-white dark:bg-slate-800 text-red-600 rounded-full font-black text-lg uppercase tracking-widest shadow-[0_10px_30px_rgba(255,255,255,0.2)]"
               >
                 Matikan Alarm
               </motion.button>
