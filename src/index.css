@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Varian dark: mengikuti class .dark-app (bukan prefers-color-scheme). */
+@custom-variant dark (&:where(.dark-app, .dark-app *));
+@import "./styles/theme.css";
+
 
 @layer utilities {
   .hide-scrollbar::-webkit-scrollbar {
